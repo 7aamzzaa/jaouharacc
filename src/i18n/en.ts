@@ -1216,6 +1216,10 @@ noReviews: 'No reviews yet. Be the first to share your experience!',
         title: `Order information`,
         body: `When you place an order, we process the name, phone, email, country, city, street, apartment, order notes, product IDs, quantities and selected options you submit, together with an order identifier. We use this information to record, prepare and deliver the order and to allow order lookup by order ID and, when an email is stored, a matching email address. Prices and totals are calculated by the server. Order details are not sent to Google Analytics. If a card payment option is used, the payment provider handles the card details; full card numbers are not stored in the store database.`,
       },
+      telegramNotifications: {
+        title: `Telegram order notifications`,
+        body: `Telegram is an external technical service we use internally to notify the store owner about new cash-on-delivery orders. For each new order, the customer name, phone number, delivery address, purchased items, quantities and prices are transmitted through Telegram so the owner can confirm the order by telephone and prepare it for fulfillment.`,
+      },
       messages: {
         title: `Contact messages`,
         body: `The contact form collects your full name, email address, optional phone number, subject and message. We store these messages so we can reply to you. Please do not include sensitive information that is not needed for your enquiry.`,

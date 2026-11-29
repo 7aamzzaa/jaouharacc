@@ -1202,6 +1202,10 @@ noReviews: 'Aucun avis pour le moment. Soyez le premier à partager votre expér
         title: `Informations de commande`,
         body: `Lors d'une commande, nous traitons le nom, le téléphone, l'e-mail, le pays, la ville, la rue, l'appartement, les notes de commande, les identifiants de produits, les quantités et les options sélectionnés, ainsi qu'un identifiant de commande. Ces informations servent à enregistrer, préparer et livrer la commande et à permettre une recherche par identifiant de commande et, lorsqu'une adresse e-mail est enregistrée, par e-mail correspondant. Les prix et totaux sont calculés par le serveur. Les détails de commande ne sont pas envoyés à Google Analytics. Si un paiement par carte est utilisé, le prestataire de paiement traite les détails de la carte ; les numéros complets de carte ne sont pas stockés dans la base de la boutique.`,
       },
+      telegramNotifications: {
+        title: `Notifications de commande via Telegram`,
+        body: `Telegram est un service technique externe que nous utilisons en interne pour informer le propriétaire de la boutique des nouvelles commandes en paiement à la livraison. Pour chaque nouvelle commande, le nom du client, le numéro de téléphone, l'adresse de livraison, les articles achetés, les quantités et les prix sont transmis via Telegram afin que le propriétaire puisse confirmer la commande par téléphone et la préparer pour l'exécution.`,
+      },
       messages: {
         title: `Messages de contact`,
         body: `Le formulaire de contact recueille votre nom complet, votre adresse e-mail, un numéro de téléphone facultatif, le sujet et le message. Nous conservons ces messages afin de pouvoir vous répondre. Veuillez ne pas inclure d'informations sensibles qui ne sont pas nécessaires à votre demande.`,

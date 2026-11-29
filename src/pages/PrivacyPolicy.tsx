@@ -28,6 +28,7 @@ export default function PrivacyPolicy() {
   const sections = [
     { icon: <ShieldCheck size={16} />, title: t('privacy.sections.scope.title'), body: t('privacy.sections.scope.body') },
     { icon: <Lock size={16} />, title: t('privacy.sections.orders.title'), body: t('privacy.sections.orders.body') },
+    { icon: <Lock size={16} />, title: t('privacy.sections.telegramNotifications.title'), body: t('privacy.sections.telegramNotifications.body') },
     { icon: <Mail size={16} />, title: t('privacy.sections.messages.title'), body: t('privacy.sections.messages.body') },
     { icon: <Mail size={16} />, title: t('privacy.sections.newsletter.title'), body: t('privacy.sections.newsletter.body') },
     { icon: <Mail size={16} />, title: t('privacy.sections.reviews.title'), body: t('privacy.sections.reviews.body') },
