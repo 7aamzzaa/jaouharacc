@@ -47,6 +47,14 @@ import {
   restoreProductStock
 } from './serverDB';
 import { Product, ProductVariant, Review, PublicReview, Order } from './src/types';
+import { collectOriginalImageUrls } from './src/telegram/orderMessage';
+import { redactedTelegramError } from './src/telegram/client';
+import {
+  enqueueTelegramNotification,
+  processTelegramOutbox,
+  requeueExistingOrderNotification,
+  SupabaseLike
+} from './src/telegram/outbox';
 
 export const app = express();
 const PORT = 3000;
@@ -709,6 +717,7 @@ app.post('/api/orders', rateLimit(20, 15 * 60 * 1000), async (req, res) => {
     }));
 
     // --- Serialized commit: lock -> stock check -> decrement -> create ----------
+    let createdNewOrder = false;
     const created = await withOrderLock(async () => {
       // Re-check idempotency under the lock (guards simultaneous duplicate posts).
       const lockExistingOrderId = lookupIdempotency(idempotencyKey);
@@ -748,6 +757,9 @@ app.post('/api/orders', rateLimit(20, 15 * 60 * 1000), async (req, res) => {
             idempotency_key: idempotencyKey,
             status: initialStatus
           });
+          // The RPC may return an existing row on an idempotency replay. Only
+          // the server-generated ID identifies a genuinely new order.
+          createdNewOrder = saved.id === orderId;
           rememberIdempotency(idempotencyKey, saved.id);
           return saved;
         } catch (err: any) {
@@ -814,6 +826,8 @@ app.post('/api/orders', rateLimit(20, 15 * 60 * 1000), async (req, res) => {
           idempotency_key: idempotencyKey,
           status: initialStatus
         });
+        // Local-mode lock already returned the existing order on idempotency replay.
+        createdNewOrder = saved.id === orderId;
       } catch (err) {
         console.error('[Order Rollback] Order creation failed, restoring stock:', err);
         for (const d of decremented) {
@@ -825,6 +839,20 @@ app.post('/api/orders', rateLimit(20, 15 * 60 * 1000), async (req, res) => {
       rememberIdempotency(idempotencyKey, saved.id);
       return saved;
     });
+
+    if (createdNewOrder) {
+      try {
+        await enqueueTelegramNotification({
+          order: created,
+          imageUrls: collectOriginalImageUrls(resolved),
+          supabase: getSupabaseClient() as SupabaseLike | null,
+          env: process.env
+        });
+      } catch (err) {
+        // Notification enqueue is never allowed to affect a committed order.
+        console.warn(`[Telegram] Failed to enqueue notification for ${created.id}:`, redactedTelegramError(err));
+      }
+    }
 
     return res.json(created);
   } catch (err: any) {
@@ -1177,6 +1205,47 @@ app.post('/api/upload', requireAdmin, async (req, res) => {
   } catch (err: any) {
     console.error('[Storage Upload Error]', err);
     res.status(500).json({ error: 'Failed to upload custom asset to storage:', details: err.message });
+  }
+});
+
+// Telegram notification outbox worker. Registration/scheduling is intentionally
+// left unconfigured in vercel.json until the owner confirms the Vercel plan and
+// desired cadence. The route is protected by CRON_SECRET and never takes a
+// recipient, customer data, or order data from the request.
+app.post('/api/telegram/process-outbox', async (_req, res) => {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret || _req.headers.authorization !== `Bearer ${cronSecret}`) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  try {
+    const result = await processTelegramOutbox({
+      supabase: getSupabaseClient() as SupabaseLike | null,
+      env: process.env
+    });
+    return res.json(result);
+  } catch (err) {
+    console.warn('[Telegram] Outbox worker failed:', redactedTelegramError(err));
+    return res.status(500).json({ error: 'Telegram outbox worker failed' });
+  }
+});
+
+// Admin-only recovery for an order whose outbox enqueue failed. This only
+// creates an outbox row; it never changes the order, stock, status or cart.
+app.post('/api/admin/telegram/requeue/:orderId', requireAdmin, async (req, res) => {
+  try {
+    const order = await getOrderById(req.params.orderId);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+
+    const result = await requeueExistingOrderNotification({
+      order,
+      supabase: getSupabaseClient() as SupabaseLike | null,
+      env: process.env
+    });
+    return res.json(result);
+  } catch (err) {
+    console.warn('[Telegram] Admin requeue failed:', redactedTelegramError(err));
+    return res.status(500).json({ error: 'Telegram outbox requeue failed' });
   }
 });
 
