@@ -183,7 +183,6 @@ export function buildTelegramMessages(
     inline(order.customer_city),
     inline(order.customer_street),
     order.customer_apartment ? `Apartment: ${inline(order.customer_apartment)}` : 'Apartment: —',
-    order.order_notes ? `Notes: ${inline(order.order_notes)}` : 'Notes: —',
     '',
     '<b>Items</b>'
   ];

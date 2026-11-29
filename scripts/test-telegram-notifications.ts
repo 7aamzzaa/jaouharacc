@@ -205,6 +205,33 @@ try {
   assert.ok(!/or \(n\.status = 'sending'/.test(migration), 'expired sending rows must not be auto-reclaimed');
   assert.match(migration, /NOT APPLIED/);
 
+  const messageSource = fs.readFileSync(path.join(packageRoot, 'src/telegram/orderMessage.ts'), 'utf8');
+  assert.ok(!messageSource.includes('order.order_notes'), 'order notes must not be added to Telegram messages');
+  const adminSource = fs.readFileSync(path.join(packageRoot, 'src/pages/AdminDashboard.tsx'), 'utf8');
+  assert.ok(adminSource.includes('{o.order_notes && ('), 'order notes must remain available in the admin dashboard');
+
+  const privacyCopy: Array<{ locale: string; cod: string; access: string }> = [
+    { locale: 'en', cod: 'cash on delivery', access: 'access code' },
+    { locale: 'fr', cod: 'à la livraison', access: "code d'accès" },
+    { locale: 'ar', cod: 'الدفع عند الاستلام', access: 'رمز وصول' }
+  ];
+  for (const copy of privacyCopy) {
+    const source = fs.readFileSync(path.join(packageRoot, `src/i18n/${copy.locale}.ts`), 'utf8');
+    const privacyStart = source.indexOf('  privacy: {');
+    assert.ok(privacyStart >= 0, `${copy.locale} Privacy Policy must exist`);
+    const privacy = source.slice(privacyStart);
+    assert.ok(!/Stripe|stripe/i.test(privacy), `${copy.locale} Privacy Policy must not mention Stripe`);
+    assert.ok(!/card|carte|البطاقة/i.test(privacy), `${copy.locale} Privacy Policy must not describe card payments`);
+    assert.ok(
+      privacy.toLowerCase().includes(copy.cod.toLowerCase()),
+      `${copy.locale} Privacy Policy must describe COD-only checkout`
+    );
+    assert.ok(
+      privacy.toLowerCase().includes(copy.access.toLowerCase()),
+      `${copy.locale} Privacy Policy must describe access-code lookup`
+    );
+  }
+
   const serverSource = fs.readFileSync(path.join(packageRoot, 'server.ts'), 'utf8');
   assert.ok(serverSource.includes('let createdNewOrder = false;'), 'server must distinguish genuinely new orders');
   assert.ok(serverSource.includes('if (createdNewOrder) {'), 'enqueue must be gated by new-order state');
@@ -302,6 +329,10 @@ try {
   assert.ok(messageText.includes('158.00 MAD'), 'total must be in MAD');
   assert.ok(messageText.includes('/images/products/test/02-luxury.webp'));
   assert.ok(!messageText.includes('evil.example'), 'external image URLs must be rejected');
+  assert.ok(!messageText.includes('Leave with'), 'customer order notes must not be sent to Telegram');
+  assert.ok(!messageText.includes('&lt;guard&gt;'), 'escaped order notes must not be sent to Telegram');
+  assert.ok(!messageText.includes('Notes:'), 'no notes field may appear in a Telegram notification');
+  assert.ok(!messageText.includes('synthetic@example.test'), 'customer email must not be sent to Telegram');
   assert.equal(plan.mediaBatches.length, 1);
 
   // --- Mocked Supabase + Telegram worker -----------------------------------
@@ -616,7 +647,7 @@ try {
     customer_street: '1 Synthetic Street',
     customer_apartment: '',
     payment_method: 'cod',
-    order_notes: '',
+    order_notes: 'Integration note must stay internal',
     items: [{ product_id: productRow.id, quantity: 1, selected_size: '', variant_id: '' }]
   };
   const headers = { 'content-type': 'application/json', 'X-Idempotency-Key': 'telegram-integration-key-1' };
@@ -654,9 +685,12 @@ try {
     assert.ok(!request.query.includes(accessToken), 'access code must never appear in a URL');
   }
   for (const call of telegramCalls) {
+    const body = JSON.stringify(call.body);
     assert.ok(!call.pathname.includes('Synthetic Buyer'));
     assert.ok(!call.pathname.includes('+212600000123'));
-    assert.ok(!JSON.stringify(call.body).includes(accessToken), 'access code must never be sent to Telegram');
+    assert.ok(!body.includes(accessToken), 'access code must never be sent to Telegram');
+    assert.ok(!body.includes('Integration note must stay internal'), 'order notes must not be sent to Telegram');
+    assert.ok(!body.includes(payload.customer_email), 'customer email must not be sent to Telegram');
     assert.equal(call.body.chat_id, CHAT_ID);
   }
 
@@ -664,7 +698,7 @@ try {
   await new Promise<void>((resolve) => mockDb.close(() => resolve()));
   await new Promise<void>((resolve) => mockTelegram.close(() => resolve()));
 
-  console.log('[telegram] tests passed: new-order only, escaped message, original images, idempotent outbox, mocked worker');
+  console.log('[telegram] tests passed: new-order only, minimal COD message, no notes/email, original images, idempotent outbox, mocked worker, COD-only privacy copy');
 } finally {
   // Best-effort cleanup for early failures.
   assert.ok(true);

@@ -1231,11 +1231,11 @@ noReviews: 'No reviews yet. Be the first to share your experience!',
       },
       orders: {
         title: `Order information`,
-        body: `When you place an order, we process the name, phone, email, country, city, street, apartment, order notes, product IDs, quantities and selected options you submit, together with an order identifier. We use this information to record, prepare and deliver the order and to allow order lookup by order ID and, when an email is stored, a matching email address. Prices and totals are calculated by the server. Order details are not sent to Google Analytics. If a card payment option is used, the payment provider handles the card details; full card numbers are not stored in the store database.`,
+        body: `When you place an order, we process the name, phone, email when provided, country, city, street, apartment, order notes, product IDs, quantities and selected options you submit, together with an order identifier. Checkout is cash on delivery only; no online payment provider is used and no online payment details are collected. We use this information to record, prepare and deliver the order and to provide a one-time access code for order tracking. Order lookup requires that code and never uses an email address as a credential. Prices and totals are calculated by the server, order notes remain internal for fulfillment, and order details are not sent to Google Analytics.`,
       },
       telegramNotifications: {
         title: `Telegram order notifications`,
-        body: `Telegram is an external technical service we use internally to notify the store owner about new cash-on-delivery orders. For each new order, the customer name, phone number, delivery address, purchased items, quantities and prices are transmitted through Telegram so the owner can confirm the order by telephone and prepare it for fulfillment.`,
+        body: `Telegram is an external technical service we use internally to notify the store owner about new cash-on-delivery orders. For each new order, the customer name, phone number, delivery address, purchased items, quantities and prices are transmitted through Telegram so the owner can confirm the order by telephone and prepare it for fulfillment. Customer order notes, email addresses and access codes are not included in Telegram notifications; notes remain available internally in the Admin Dashboard for authorized fulfillment.`,
       },
       messages: {
         title: `Contact messages`,
@@ -1263,7 +1263,7 @@ noReviews: 'No reviews yet. Be the first to share your experience!',
       },
       providers: {
         title: `Service providers`,
-        body: `Service providers that may process information are: Google (Google Analytics 4 and font delivery), Supabase (database storage for orders, messages, subscribers, reviews and related records), our hosting provider (serving the site and API and keeping operational logs), and Stripe when a card payment session is used. We do not use these details for advertising and we do not sell personal information.`,
+        body: `Service providers that may process information are: Google (Google Analytics 4 and font delivery), Supabase (database storage for orders, messages, subscribers, reviews and related records), Telegram (internal cash-on-delivery order notifications), and our hosting provider (serving the site and API and keeping operational logs). No online payment provider is used because checkout is cash on delivery only. We do not use these details for advertising and we do not sell personal information.`,
       },
       choices: {
         title: `Your choices`,

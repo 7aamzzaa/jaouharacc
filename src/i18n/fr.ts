@@ -1217,11 +1217,11 @@ noReviews: 'Aucun avis pour le moment. Soyez le premier à partager votre expér
       },
       orders: {
         title: `Informations de commande`,
-        body: `Lors d'une commande, nous traitons le nom, le téléphone, l'e-mail, le pays, la ville, la rue, l'appartement, les notes de commande, les identifiants de produits, les quantités et les options sélectionnés, ainsi qu'un identifiant de commande. Ces informations servent à enregistrer, préparer et livrer la commande et à permettre une recherche par identifiant de commande et, lorsqu'une adresse e-mail est enregistrée, par e-mail correspondant. Les prix et totaux sont calculés par le serveur. Les détails de commande ne sont pas envoyés à Google Analytics. Si un paiement par carte est utilisé, le prestataire de paiement traite les détails de la carte ; les numéros complets de carte ne sont pas stockés dans la base de la boutique.`,
+        body: `Lors d'une commande, nous traitons le nom, le téléphone, l'e-mail lorsqu'il est fourni, le pays, la ville, la rue, l'appartement, les notes de commande, les identifiants de produits, les quantités et les options sélectionnés, ainsi qu'un identifiant de commande. Le paiement s'effectue uniquement à la livraison : aucun prestataire de paiement en ligne n'est utilisé et aucune donnée de paiement en ligne n'est collectée. Ces informations servent à enregistrer, préparer et livrer la commande et à fournir un code d'accès à usage unique pour le suivi. La recherche d'une commande exige ce code et n'utilise jamais l'adresse e-mail comme identifiant. Les prix et totaux sont calculés par le serveur, les notes de commande restent internes à la préparation, et les détails de commande ne sont pas envoyés à Google Analytics.`,
       },
       telegramNotifications: {
         title: `Notifications de commande via Telegram`,
-        body: `Telegram est un service technique externe que nous utilisons en interne pour informer le propriétaire de la boutique des nouvelles commandes en paiement à la livraison. Pour chaque nouvelle commande, le nom du client, le numéro de téléphone, l'adresse de livraison, les articles achetés, les quantités et les prix sont transmis via Telegram afin que le propriétaire puisse confirmer la commande par téléphone et la préparer pour l'exécution.`,
+        body: `Telegram est un service technique externe que nous utilisons en interne pour informer le propriétaire de la boutique des nouvelles commandes en paiement à la livraison. Pour chaque nouvelle commande, le nom du client, le numéro de téléphone, l'adresse de livraison, les articles achetés, les quantités et les prix sont transmis via Telegram afin que le propriétaire puisse confirmer la commande par téléphone et la préparer pour l'exécution. Les notes de commande, les adresses e-mail et les codes d'accès ne sont pas inclus dans ces notifications ; les notes restent consultables en interne dans le tableau de bord d'administration pour la préparation autorisée.`,
       },
       messages: {
         title: `Messages de contact`,
@@ -1249,7 +1249,7 @@ noReviews: 'Aucun avis pour le moment. Soyez le premier à partager votre expér
       },
       providers: {
         title: `Prestataires de services`,
-        body: `Les prestataires susceptibles de traiter des informations sont : Google (Google Analytics 4 et diffusion des polices), Supabase (stockage de données pour les commandes, messages, abonnés, avis et enregistrements associés), notre hébergeur (diffusion du site et de l'API, et journaux opérationnels), et Stripe lorsqu'une session de paiement par carte est utilisée. Nous n'utilisons pas ces informations à des fins publicitaires et ne vendons pas d'informations personnelles.`,
+        body: `Les prestataires susceptibles de traiter des informations sont : Google (Google Analytics 4 et diffusion des polices), Supabase (stockage de données pour les commandes, messages, abonnés, avis et enregistrements associés), Telegram (notifications internes des commandes en paiement à la livraison) et notre hébergeur (diffusion du site et de l'API, et journaux opérationnels). Aucun prestataire de paiement en ligne n'est utilisé : le paiement s'effectue uniquement à la livraison. Nous n'utilisons pas ces informations à des fins publicitaires et ne vendons pas d'informations personnelles.`,
       },
       choices: {
         title: `Vos choix`,
