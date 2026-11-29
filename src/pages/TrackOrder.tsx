@@ -4,7 +4,7 @@ import { useTranslation } from '../i18n';
 import { getVariantLabelFromFields } from '../i18n/variantLabels';
 import { useCurrency } from '../CurrencyContext';
 import { useNavigate } from 'react-router-dom';
-import type { Order } from '../types';
+import type { PublicOrder } from '../types';
 
 const STEP_ICONS = { pending: Clock, processing: Package, shipped: Truck, delivered: CheckCircle2, cancelled: XCircle } as const;
 const STEP_ORDER = ['pending', 'processing', 'shipped', 'delivered'] as const;
@@ -20,9 +20,9 @@ export default function TrackOrder() {
   const { formatPrice } = useCurrency();
   const navigate = useNavigate();
   const [ref, setRef] = useState('');
-  const [email, setEmail] = useState('');
+  const [accessCode, setAccessCode] = useState('');
   const [loading, setLoading] = useState(false);
-  const [order, setOrder] = useState<Order | null>(null);
+  const [order, setOrder] = useState<PublicOrder | null>(null);
   const [error, setError] = useState('');
 
   const handleSubmit = async (e: FormEvent) => {
@@ -30,23 +30,25 @@ export default function TrackOrder() {
     setError('');
     setOrder(null);
 
-    if (!ref.trim() || !email.trim()) {
+    if (!ref.trim() || !accessCode.trim()) {
       setError(t('trackOrder.errorEmpty'));
       return;
     }
 
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      params.set('email', email.trim());
-      const res = await fetch(`/api/orders/${encodeURIComponent(ref.trim())}?${params.toString()}`);
+      // The access code is a credential: it travels in a header, never in the URL.
+      const res = await fetch(`/api/orders/${encodeURIComponent(ref.trim())}`, {
+        headers: { 'X-Order-Access-Token': accessCode.trim() },
+        cache: 'no-store'
+      });
       if (res.status === 404) {
         setError(t('trackOrder.errorNotFound'));
         return;
       }
       if (!res.ok) throw new Error('API error');
-      const order: Order = await res.json();
-      setOrder(order);
+      const result: PublicOrder = await res.json();
+      setOrder(result);
     } catch {
       setError(t('trackOrder.errorGeneric'));
     } finally {
@@ -101,23 +103,29 @@ export default function TrackOrder() {
           </div>
           <div className="space-y-1.5">
             <label className="block text-[10px] tracking-widest uppercase font-bold text-stone-600 font-sans">
-              {t('trackOrder.emailLabel')}
+              {t('trackOrder.accessCodeLabel')}
             </label>
             <input
-              type="email"
+              type="text"
               required
-              value={email}
-              onChange={e => setEmail(e.target.value)}
+              value={accessCode}
+              onChange={e => setAccessCode(e.target.value)}
               className="w-full px-4 py-3 bg-stone-50 border border-champagne-150 rounded-lg text-xs text-stone-800 focus:outline-hidden focus:border-champagne-400 focus:bg-white transition-all font-sans"
-              placeholder={t('trackOrder.emailPlaceholder')}
+              placeholder={t('trackOrder.accessCodePlaceholder')}
+              autoComplete="off"
             />
           </div>
         </div>
 
         {error && (
-          <div className="flex items-center gap-2 text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-xs font-sans">
-            <AlertCircle size={14} className="shrink-0" />
-            {error}
+          <div className="flex items-start gap-2 text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-xs font-sans">
+            <AlertCircle size={14} className="mt-0.5 shrink-0" />
+            <div className="space-y-1">
+              <p>{error}</p>
+              {error === t('trackOrder.errorNotFound') && (
+                <p className="text-[11px] leading-relaxed text-stone-600">{t('trackOrder.recoveryHelp')}</p>
+              )}
+            </div>
           </div>
         )}
 
@@ -145,10 +153,9 @@ export default function TrackOrder() {
               <h2 className="font-serif text-lg font-bold text-stone-900">{t('trackOrder.orderDetails')}</h2>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-sans">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs font-sans">
               {[
                 { label: t('trackOrder.reference'), value: order.id },
-                { label: t('trackOrder.email'), value: order.customer_email },
                 { label: t('trackOrder.date'), value: new Date(order.created_at).toLocaleDateString() },
                 { label: t('trackOrder.status'), value: statusValue },
               ].map(f => (

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -42,6 +43,9 @@ assert.match(
   'Stripe session endpoint must be disabled before any SDK call'
 );
 assert.ok(!serverSource.includes('stripe.checkout.sessions.create'), 'no Stripe Checkout Session may be created');
+assert.match(serverSource, /randomBytes\(32\)\.toString\('base64url'\)/, 'order access codes must be 256-bit');
+assert.match(serverSource, /timingSafeEqual/, 'access code verification must be constant-time');
+assert.ok(!serverSource.includes('req.query.email'), 'public lookup must not accept email from URLs');
 
 // --- Mock Supabase ----------------------------------------------------------
 const productRow = {
@@ -118,6 +122,7 @@ const mockDb = http.createServer(async (req, res) => {
       discount_code: params.p_discount_code ?? '',
       total: params.p_total,
       idempotency_key: params.p_idempotency_key,
+      access_token_hash: params.p_access_token_hash,
       status: String(params.p_status),
       created_at: new Date().toISOString()
     };
@@ -234,9 +239,20 @@ try {
   assert.equal(created.body?.items?.[0]?.name, productRow.name);
   assert.equal(created.body?.items?.[0]?.price, productRow.price);
   assert.equal(created.body?.items?.[0]?.availability_to_confirm, undefined);
+  assert.match(String(created.body?.accessToken || ''), /^[A-Za-z0-9_-]{43}$/, 'plaintext access code returned once');
+  assert.equal(created.body?.customer_email, undefined, 'create response must not expose customer email');
+  assert.equal(created.body?.customer_phone, undefined, 'create response must not expose customer phone');
+  assert.equal(created.body?.customer_name, undefined, 'create response must not expose customer name');
+  assert.equal(created.body?.idempotency_key, undefined, 'create response must not expose idempotency key');
+  assert.equal(created.body?.access_token_hash, undefined, 'create response must not expose token digest');
 
   const rpc = rpcCalls[0];
   assert.ok(rpc, 'order must be committed through the authoritative RPC');
+  assert.equal(
+    rpc.p_access_token_hash,
+    createHash('sha256').update(String(created.body.accessToken)).digest('hex'),
+    'only the SHA-256 digest may be persisted'
+  );
   assert.equal(rpc.p_id, created.body.id);
   assert.equal(rpc.p_payment_method, 'cod');
   assert.equal(rpc.p_total, 158);
@@ -263,10 +279,11 @@ try {
   });
   assert.equal(replay.status, 200);
   assert.equal(replay.body?.id, created.body.id);
+  assert.equal(replay.body?.accessToken, undefined, 'idempotency replay must not return the access code again');
   assert.equal(rpcCalls.length, 1, 'replay must not create a second order');
   assert.equal(orders.size, 1);
 
-  console.log('[checkout-safety] tests passed: no fake success route, cart preserved, Stripe disabled, COD order works');
+  console.log('[checkout-safety] tests passed: no fake success route, cart preserved, Stripe disabled, COD order works, token shown once');
 } finally {
   await new Promise<void>((resolve) => appServer.close(() => resolve()));
   await new Promise<void>((resolve) => mockDb.close(() => resolve()));

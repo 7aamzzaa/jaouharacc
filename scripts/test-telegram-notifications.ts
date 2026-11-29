@@ -480,6 +480,7 @@ try {
         discount_code: params.p_discount_code ?? '',
         total: params.p_total,
         idempotency_key: params.p_idempotency_key,
+        access_token_hash: params.p_access_token_hash,
         status: params.p_status,
         created_at: new Date().toISOString()
       };
@@ -622,9 +623,12 @@ try {
 
   const created = await api('/api/orders', { method: 'POST', headers, body: JSON.stringify(payload) });
   assert.equal(created.status, 200, JSON.stringify(created.body));
+  const accessToken = String(created.body?.accessToken || '');
+  assert.match(accessToken, /^[A-Za-z0-9_-]{43}$/);
   const replay = await api('/api/orders', { method: 'POST', headers, body: JSON.stringify(payload) });
   assert.equal(replay.status, 200);
   assert.equal(replay.body?.id, created.body?.id);
+  assert.equal(replay.body?.accessToken, undefined, 'replay must not expose the access code again');
   assert.equal(createCalls, 1, 'duplicate request must not create a second order');
   assert.equal(enqueueCalls, 1, 'duplicate request must not enqueue a second notification');
   assert.equal(telegramCalls.length, 0, 'order creation must not send Telegram messages synchronously');
@@ -647,10 +651,12 @@ try {
     assert.ok(!request.query.includes('Synthetic Buyer'), 'customer name must never appear in a URL');
     assert.ok(!request.query.includes('synthetic.buyer@example.test'), 'customer email must never appear in a URL');
     assert.ok(!request.query.includes('+212600000123'), 'customer phone must never appear in a URL');
+    assert.ok(!request.query.includes(accessToken), 'access code must never appear in a URL');
   }
   for (const call of telegramCalls) {
     assert.ok(!call.pathname.includes('Synthetic Buyer'));
     assert.ok(!call.pathname.includes('+212600000123'));
+    assert.ok(!JSON.stringify(call.body).includes(accessToken), 'access code must never be sent to Telegram');
     assert.equal(call.body.chat_id, CHAT_ID);
   }
 

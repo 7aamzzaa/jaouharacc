@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Trash2, ShoppingBag, ArrowLeft, ArrowRight, ShieldCheck, RefreshCw, Minus, Plus } from 'lucide-react';
 import { CartItem } from '../types';
+import { rememberOrderAccessCode } from '../utils/orderAccess';
 import { useTranslation } from '../i18n';
 import { getVariantLabelFromFields } from '../i18n/variantLabels';
 import { useCurrency } from '../CurrencyContext';
@@ -97,14 +98,20 @@ export default function Cart({ cart, onUpdateQuantity, onRemoveItem, onPageChang
         throw new Error(errBody.error || t('cart.errorInit'));
       }
 
-      const order = await response.json();
+      const result = await response.json();
 
-      if (!order?.id) {
+      if (!result?.id) {
         throw new Error(t('cart.invalidOrderResponse'));
       }
 
+      // The plaintext code is returned once. Keep it in this browser session
+      // only; navigation carries the non-sensitive order ID alone.
+      if (result.accessToken) {
+        rememberOrderAccessCode(result.id, result.accessToken);
+      }
+
       onClearCart();
-      onPageChange('order-confirmation', { orderId: order.id, email: customerEmail });
+      onPageChange('order-confirmation', { orderId: result.id });
       idempotencyKeyRef.current = '';
     } catch (err: any) {
       console.error('[Order Submit Error]', err);
@@ -411,6 +418,10 @@ export default function Cart({ cart, onUpdateQuantity, onRemoveItem, onPageChang
                   </span>
                 </label>
               </div>
+
+              <p className="text-[11px] leading-relaxed text-stone-500 font-sans">
+                {t('cart.accessCodeNotice')}
+              </p>
 
               {formError && (
                 <p className="text-xs text-rose-500 font-semibold">{formError}</p>

@@ -3,7 +3,7 @@ import { useTranslation } from '../i18n';
 import { useCurrency } from '../CurrencyContext';
 import { 
   Database, Plus, Edit, Trash2, ShoppingBag, DollarSign, ListOrdered, 
-  Layers, Hammer, Archive, Sparkles, RefreshCw, X, Loader2, LogOut, Lock, Upload, Mail, Check, AlertTriangle, Star, Menu, Package, MessageSquare
+  Layers, Hammer, Archive, Sparkles, RefreshCw, X, Loader2, LogOut, Lock, Upload, Mail, Check, AlertTriangle, Star, Menu, Package, MessageSquare, KeyRound, Copy
 } from 'lucide-react';
 import { Product, Order, ContactMessage, Subscriber, Review } from '../types';
 import { isAvailabilityToConfirm } from '../data/productOptions';
@@ -57,6 +57,10 @@ export default function AdminDashboard({
   const [ordersError, setOrdersError] = useState('');
   const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
   const deletingOrderRef = useRef<string | null>(null);
+  const [rotatingOrderId, setRotatingOrderId] = useState<string | null>(null);
+  const rotatingOrderRef = useRef<string | null>(null);
+  const [rotatedAccess, setRotatedAccess] = useState<{ orderId: string; accessToken: string } | null>(null);
+  const [copiedAccess, setCopiedAccess] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(true);
   const [loadingSubscribers, setLoadingSubscribers] = useState(true);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -505,6 +509,50 @@ export default function AdminDashboard({
     } finally {
       deletingOrderRef.current = null;
       setDeletingOrderId(null);
+    }
+  };
+
+  // Regenerate a customer access code after out-of-band identity verification.
+  // Only the digest is stored server-side; the plaintext is shown once here.
+  const handleRotateAccessCode = async (id: string) => {
+    if (!id || rotatingOrderRef.current) return;
+    if (!confirm(t('admin.ordersTable.rotateAccessConfirm', { id }))) return;
+
+    rotatingOrderRef.current = id;
+    setRotatingOrderId(id);
+    try {
+      const response = await fetch(`/api/admin/orders/${encodeURIComponent(id)}/access-token/rotate`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+
+      if (response.status === 401) {
+        setIsAuthenticated(false);
+        showToast(t('admin.ordersTable.sessionExpired'), true);
+        return;
+      }
+      if (!response.ok) {
+        const details = await readApiErrorMessage(response);
+        showToast(t(
+          response.status === 404 ? 'admin.ordersTable.rotateAccessNotFound' : 'admin.ordersTable.rotateAccessFailed',
+          { id, details: details || t('admin.ordersTable.rotateAccessFailed') }
+        ), true);
+        return;
+      }
+
+      const data = await response.json();
+      setRotatedAccess({ orderId: id, accessToken: String(data?.accessToken || '') });
+      setCopiedAccess(false);
+      showToast(t('admin.ordersTable.rotateAccessSuccess', { id }));
+    } catch (err: any) {
+      showToast(t('admin.ordersTable.rotateAccessFailed', {
+        id,
+        details: err?.message || t('admin.ordersTable.rotateAccessFailed')
+      }), true);
+    } finally {
+      rotatingOrderRef.current = null;
+      setRotatingOrderId(null);
     }
   };
 
@@ -1522,6 +1570,41 @@ export default function AdminDashboard({
             </div>
           ) : (
             <>
+              {rotatedAccess && (
+                <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+                  <p className="text-[11px] font-semibold text-amber-800">
+                    {t('admin.ordersTable.rotateAccessHelp', { id: rotatedAccess.orderId })}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <code className="rounded-sm bg-white px-3 py-2 font-mono text-xs font-bold text-stone-900 break-all select-all">
+                      {rotatedAccess.accessToken}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(rotatedAccess.accessToken);
+                          setCopiedAccess(true);
+                        } catch {
+                          setCopiedAccess(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-sm border border-amber-300 bg-white px-3 py-2 text-[10px] font-semibold uppercase tracking-widest text-stone-600 hover:border-amber-500 hover:text-stone-900 cursor-pointer"
+                    >
+                      {copiedAccess ? <Check size={12} /> : <Copy size={12} />}
+                      {copiedAccess ? t('admin.ordersTable.copied') : t('admin.ordersTable.copyAccessCode')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRotatedAccess(null)}
+                      className="rounded-sm border border-transparent p-2 text-stone-400 hover:text-stone-700 cursor-pointer"
+                      aria-label={t('admin.ordersTable.dismissAccessCode')}
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                </div>
+              )}
               {(() => {
                 const filtered = orders.filter(o => {
                   const matchesSearch = !orderSearch || 
@@ -1641,6 +1724,14 @@ export default function AdminDashboard({
                                         <option value="cancelled">{t('admin.ordersTable.cancelled')}</option>
                                       </select>
                                     )}
+                                    <button
+                                      onClick={(e) => { e.stopPropagation(); void handleRotateAccessCode(o.id); }}
+                                      disabled={rotatingOrderId === o.id}
+                                      className="bg-white border border-stone-200 text-stone-600 hover:text-amber-600 hover:border-amber-300 p-2 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                      title={rotatingOrderId === o.id ? t('admin.ordersTable.rotatingAccess') : t('admin.ordersTable.rotateAccess')}
+                                    >
+                                      {rotatingOrderId === o.id ? <Loader2 size={12} className="animate-spin" /> : <KeyRound size={12} />}
+                                    </button>
                                     <a
                                       href={`https://wa.me/${(o.customer_phone || '').replace(/[\s+\-()]/g, '')}?text=${encodeURIComponent(
                                         t('admin.ordersTable.contactWhatsappMessage', {

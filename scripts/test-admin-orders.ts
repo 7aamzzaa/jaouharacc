@@ -35,6 +35,7 @@ function makeOrder(id: string, status = 'pending'): TestOrder {
     discount_code: '',
     total: 79,
     idempotency_key: `test-key-${id}`,
+    access_token_hash: 'a'.repeat(64),
     status,
     created_at: `2026-01-01T00:00:0${id.endsWith('1') ? '1' : '2'}.000Z`
   };
@@ -182,6 +183,11 @@ try {
   const initialList = await api('/api/orders', {}, cookie);
   assert.equal(initialList.status, 200);
   assert.equal(initialList.body.length, 2);
+  assert.equal(
+    initialList.body.every((o: any) => o.access_token_hash === undefined),
+    true,
+    'admin responses must not expose token digests'
+  );
 
   // 5. Successful deletion, followed by the same refresh sequence the UI uses.
   const productWritesBeforeDelete = requests.filter(
@@ -215,6 +221,7 @@ try {
   }, cookie);
   assert.equal(patched.status, 200);
   assert.equal(patched.body?.status, 'shipped');
+  assert.equal(patched.body?.access_token_hash, undefined, 'status patch must not expose token digest');
   const afterPatch = await api('/api/orders', {}, cookie);
   assert.equal(afterPatch.body[0]?.status, 'shipped');
 

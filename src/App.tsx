@@ -104,11 +104,10 @@ export default function App() {
     const orderId = urlParams.get('orderId');
     if (status === 'success' || orderId) {
       setCart([]);
+      // Never forward legacy name/email/total query values into a new URL.
+      // Customer access is handled by the session-only access code instead.
       const params = new URLSearchParams();
       if (orderId) params.set('orderId', orderId);
-      if (urlParams.get('name')) params.set('name', urlParams.get('name')!);
-      if (urlParams.get('email')) params.set('email', urlParams.get('email')!);
-      if (urlParams.get('total')) params.set('total', urlParams.get('total')!);
       if (status) params.set('status', status);
       navigate(`/order-confirmation?${params.toString()}`, { replace: true });
     }
