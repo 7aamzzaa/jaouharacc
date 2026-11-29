@@ -62,7 +62,6 @@ export default function Footer() {
         { label: t('footer.links.support.shipping'), href: '/shipping' },
         { label: t('footer.links.support.sizeGuide'), href: '/size-guide' },
         { label: t('footer.links.support.contact'), href: '/contact' },
-        { label: t('footer.links.support.track'), href: '/track-order' },
       ],
     },
     {

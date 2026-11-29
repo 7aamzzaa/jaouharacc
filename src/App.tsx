@@ -279,9 +279,6 @@ export default function App() {
       case 'shipping':
         navigate('/shipping');
         break;
-      case 'track-order':
-        navigate('/track-order');
-        break;
       case 'size-guide':
         navigate('/size-guide');
         break;
