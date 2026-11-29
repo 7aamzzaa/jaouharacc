@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Trash2, ShoppingBag, ArrowLeft, ArrowRight, ShieldCheck, RefreshCw, Minus, Plus } from 'lucide-react';
 import { CartItem } from '../types';
-import { rememberOrderAccessCode } from '../utils/orderAccess';
+import { createCodOrderIdempotencyKey, hasRequiredCodFields, submitCodOrder } from '../utils/orderSubmission';
 import { useTranslation } from '../i18n';
 import { getVariantLabelFromFields } from '../i18n/variantLabels';
 import { useCurrency } from '../CurrencyContext';
@@ -46,7 +46,16 @@ export default function Cart({ cart, onUpdateQuantity, onRemoveItem, onPageChang
       setFormError(t('cart.errorEmpty'));
       return;
     }
-    if (!customerName || !customerPhone || !customerCity || !customerStreet) {
+    if (!hasRequiredCodFields({
+      customerName,
+      customerPhone,
+      customerEmail,
+      customerCountry,
+      customerCity,
+      customerStreet,
+      customerApartment,
+      orderNotes
+    })) {
       setFormError(t('cart.errorNameEmail'));
       return;
     }
@@ -57,61 +66,39 @@ export default function Cart({ cart, onUpdateQuantity, onRemoveItem, onPageChang
       // Reuse the same key for this checkout attempt so browser retries and
       // double-clicks cannot create duplicate orders. Reset after success.
       if (!idempotencyKeyRef.current) {
-        idempotencyKeyRef.current =
-          typeof crypto !== 'undefined' && crypto.randomUUID
-            ? crypto.randomUUID()
-            : 'ck-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+        idempotencyKeyRef.current = createCodOrderIdempotencyKey();
       }
 
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Idempotency-Key': idempotencyKeyRef.current
+      const result = await submitCodOrder({
+        customer: {
+          customerName,
+          customerPhone,
+          customerEmail,
+          customerCountry,
+          customerCity,
+          customerStreet,
+          customerApartment,
+          orderNotes
         },
-        body: JSON.stringify({
-          customer_name: customerName,
-          customer_phone: customerPhone,
-          customer_email: customerEmail,
-          customer_country: customerCountry,
-          customer_city: customerCity,
-          customer_street: customerStreet,
-          customer_apartment: customerApartment,
-          payment_method: paymentMethod,
-          order_notes: orderNotes,
-          items: cart.map((item) => ({
-            product_id: item.product_id,
-            quantity: item.quantity,
-            selected_size: item.selected_size,
-            variant_id: item.variant_id,
-            variant_sku: item.variant_sku,
-            variant_finish: item.variant_finish,
-            variant_color: item.variant_color,
-            variant_label: item.variant_label,
-            availability_to_confirm: item.availability_to_confirm
-          })),
-        })
+        items: cart.map((item) => ({
+          product_id: item.product_id,
+          quantity: item.quantity,
+          selected_size: item.selected_size,
+          variant_id: item.variant_id,
+          variant_sku: item.variant_sku,
+          variant_finish: item.variant_finish,
+          variant_color: item.variant_color,
+          variant_label: item.variant_label,
+          availability_to_confirm: item.availability_to_confirm
+        })),
+        idempotencyKey: idempotencyKeyRef.current
+      }, {
+        requestFailed: t('cart.errorInit'),
+        invalidResponse: t('cart.invalidOrderResponse')
       });
 
-      if (!response.ok) {
-        const errBody = await response.json().catch(() => ({}));
-        throw new Error(errBody.error || t('cart.errorInit'));
-      }
-
-      const result = await response.json();
-
-      if (!result?.id) {
-        throw new Error(t('cart.invalidOrderResponse'));
-      }
-
-      // The plaintext code is returned once. Keep it in this browser session
-      // only; navigation carries the non-sensitive order ID alone.
-      if (result.accessToken) {
-        rememberOrderAccessCode(result.id, result.accessToken);
-      }
-
       onClearCart();
-      onPageChange('order-confirmation', { orderId: result.id });
+      onPageChange('order-confirmation', { orderId: result.orderId });
       idempotencyKeyRef.current = '';
     } catch (err: any) {
       console.error('[Order Submit Error]', err);

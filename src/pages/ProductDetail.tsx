@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense, type FormEvent } from 'react';
 import { Minus, Plus, ShoppingBag, Heart, Scale, RefreshCw, ArrowLeft, ArrowRight, ExternalLink, Truck, CheckCircle } from 'lucide-react';
 import { Product, ProductVariant, PublicReview } from '../types';
 import ProductRating from '../components/ProductRating';
@@ -8,6 +8,7 @@ import { getLocalizedCategoryLabel, getProductLocalizedFields } from '../i18n/pr
 import { ACCENT_LABEL_KEYS, FINISH_LABEL_KEYS, getVariantLabel } from '../i18n/variantLabels';
 import { getDefaultVariant, getMaxQuantity, getVariantById, isAvailabilityToConfirm, resolveVariantOrDefault } from '../data/productOptions';
 import { useCurrency } from '../CurrencyContext';
+import { createCodOrderIdempotencyKey, hasRequiredCodFields, submitCodOrder } from '../utils/orderSubmission';
 import { trackViewItem } from '../analytics/ga4';
 
 const FAQAccordion = lazy(() => import('../components/FAQAccordion'));
@@ -16,6 +17,19 @@ const TrustBadges = lazy(() => import('../components/TrustBadges'));
 const ReviewSummary = lazy(() => import('../components/reviews/ReviewSummary'));
 const ReviewList = lazy(() => import('../components/reviews/ReviewList'));
 const ReviewForm = lazy(() => import('../components/reviews/ReviewForm'));
+
+// Product-page-only DH display. The global CurrencyContext is intentionally
+// untouched so Home and other pages keep their existing price formatting.
+function formatDhAmount(amount: number): string {
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(Number.isFinite(amount) ? amount : 0);
+}
+
+function formatDhPrice(amount: number): string {
+  return `${formatDhAmount(amount)} DH`;
+}
 
 interface ProductDetailProps {
   productParam: string;
@@ -47,6 +61,21 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
   const [showShareModal, setShowShareModal] = useState(false);
   const { t, lang, dir } = useTranslation();
   const trackedViewRef = useRef<string | null>(null);
+
+  // Inline COD checkout state. Nothing here is persisted outside the current
+  // render/session; only the one-time access code is stored in sessionStorage.
+  const [codCustomerName, setCodCustomerName] = useState('');
+  const [codCustomerPhone, setCodCustomerPhone] = useState('');
+  const [codCustomerEmail, setCodCustomerEmail] = useState('');
+  const [codCustomerCountry, setCodCustomerCountry] = useState('Morocco 🇲🇦');
+  const [codCustomerCity, setCodCustomerCity] = useState('');
+  const [codCustomerStreet, setCodCustomerStreet] = useState('');
+  const [codCustomerApartment, setCodCustomerApartment] = useState('');
+  const [codOrderNotes, setCodOrderNotes] = useState('');
+  const [codSubmitting, setCodSubmitting] = useState(false);
+  const [codError, setCodError] = useState('');
+  const codIdempotencyRef = useRef('');
+  const codSubmittingRef = useRef(false);
 
   const [reviews, setReviews] = useState<PublicReview[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
@@ -99,6 +128,9 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
   const maxQuantity = getMaxQuantity(product);
   const isOutOfStock = product ? !availabilityToConfirm && product.stock === 0 : false;
   const selectedVariantLabel = getVariantLabel(selectedVariant, t);
+  const selectedOrderLabel = selectedVariant ? (selectedVariantLabel || selectedVariant.id) : selectedSize;
+  const orderSubtotalDh = product ? product.price * quantity : 0;
+  const orderTotalDh = orderSubtotalDh; // Shipping is free by the existing business rule.
 
   // Load product: try slug first, then fall back to ID for backward compatibility
   useEffect(() => {
@@ -118,6 +150,13 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
   useEffect(() => {
     setActiveImageIndex(0);
   }, [selectedVariantId]);
+
+  // A changed selection is a new checkout attempt. Discard any stale
+  // idempotency key so a retry cannot replay a different order.
+  useEffect(() => {
+    codIdempotencyRef.current = '';
+    setCodError('');
+  }, [productParam, selectedVariantId, quantity]);
 
   // Track a single view_item per product view. The wrapper suppresses this
   // until the customer has explicitly granted analytics consent.
@@ -389,11 +428,72 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
     }, 3000);
   };
 
-  // Handle buy now action: add to cart and proceed directly to checkout
-  const handleBuyNow = () => {
-    if (isOutOfStock) return;
-    onAddToCart(product, quantity, selectedVariant ? '' : selectedSize, selectedVariant || undefined);
-    onPageChange('cart');
+  // Direct COD submission from the product page. The shared helper reuses the
+  // Cart contract, so prices, stock, idempotency, tokens and Telegram enqueue
+  // remain server-authoritative. The global cart is deliberately untouched.
+  const handleCodSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (codSubmittingRef.current || isOutOfStock) return;
+
+    if (!hasRequiredCodFields({
+      customerName: codCustomerName,
+      customerPhone: codCustomerPhone,
+      customerEmail: codCustomerEmail,
+      customerCountry: codCustomerCountry,
+      customerCity: codCustomerCity,
+      customerStreet: codCustomerStreet,
+      customerApartment: codCustomerApartment,
+      orderNotes: codOrderNotes
+    })) {
+      setCodError(t('productDetail.checkout.requiredError'));
+      return;
+    }
+
+    codSubmittingRef.current = true;
+    setCodSubmitting(true);
+    setCodError('');
+
+    try {
+      if (!codIdempotencyRef.current) {
+        codIdempotencyRef.current = createCodOrderIdempotencyKey();
+      }
+
+      const result = await submitCodOrder({
+        customer: {
+          customerName: codCustomerName,
+          customerPhone: codCustomerPhone,
+          customerEmail: codCustomerEmail,
+          customerCountry: codCustomerCountry,
+          customerCity: codCustomerCity,
+          customerStreet: codCustomerStreet,
+          customerApartment: codCustomerApartment,
+          orderNotes: codOrderNotes
+        },
+        items: [{
+          product_id: product.id,
+          quantity,
+          selected_size: selectedVariant ? '' : selectedSize,
+          ...(selectedVariant?.id ? { variant_id: selectedVariant.id } : {}),
+          ...(selectedVariant?.sku ? { variant_sku: selectedVariant.sku } : {}),
+          ...(selectedVariant?.finish ? { variant_finish: selectedVariant.finish } : {}),
+          ...(selectedVariant?.color ? { variant_color: selectedVariant.color } : {}),
+          ...(selectedVariantLabel ? { variant_label: selectedVariantLabel } : {}),
+          ...(availabilityToConfirm ? { availability_to_confirm: true } : {})
+        }],
+        idempotencyKey: codIdempotencyRef.current
+      }, {
+        requestFailed: t('productDetail.checkout.requestFailed'),
+        invalidResponse: t('productDetail.checkout.invalidResponse')
+      });
+
+      codIdempotencyRef.current = '';
+      onPageChange('order-confirmation', { orderId: result.orderId });
+    } catch (err: any) {
+      setCodError(err?.message || t('productDetail.checkout.submitFailed'));
+    } finally {
+      codSubmittingRef.current = false;
+      setCodSubmitting(false);
+    }
   };
 
   const variantSelector = productVariants.length > 0 ? (
@@ -685,21 +785,22 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
         {/* Right Aspect: Purchasing Controls Portal */}
         <div className="lg:col-span-5 lg:space-y-8 max-lg:contents">
           
-          {/* Mobile Header Info (below 640px) — reordered: category, rating, name, price, green In Stock */}
-          <div className="sm:hidden pb-6 border-b border-champagne-100 flex flex-col gap-3 max-lg:order-2">
+          {/* Mobile Header Info (below 640px) — price immediately below the product name */}
+          <div className="sm:hidden pb-6 border-b border-champagne-100 flex flex-col gap-2 max-lg:order-2">
             <span className="text-xs tracking-[0.25em] uppercase text-champagne-600 font-semibold font-sans">
               {localizedCategory}
             </span>
-            <div>
-              <ProductRating rating={product.rating} reviewsCount={product.reviews} size={14} />
-            </div>
             <h1 className="font-serif text-3xl text-stone-950 font-medium leading-tight">
               {translatedName}
             </h1>
-            <div className="flex items-center justify-between pt-0.5">
-                <p className="font-serif text-2xl text-stone-900 font-medium font-bold">
-                {formatPrice(product.price)}
-              </p>
+            <p
+              data-testid="product-price-dh"
+              className="font-serif text-4xl sm:text-5xl text-champagne-700 font-extrabold leading-none tracking-tight"
+            >
+              {formatDhPrice(product.price)}
+            </p>
+            <div className="flex items-center justify-between pt-1">
+              <ProductRating rating={product.rating} reviewsCount={product.reviews} size={14} />
               <button
                 onClick={() => setShowShareModal(true)}
                 className="cursor-pointer flex items-center gap-1 text-xs tracking-wider text-stone-500 hover:text-champagne-600 transition-colors font-medium"
@@ -722,7 +823,7 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
             </div>
           </div>
 
-          {/* Desktop / Tablet Header Info (>=640px) — unchanged */}
+          {/* Desktop / Tablet Header Info (>=640px) — price immediately below the product name */}
           <div className="hidden sm:block space-y-3 pb-6 border-b border-champagne-100 max-lg:order-2">
             <div className="flex justify-between items-center">
               <span className="text-xs tracking-[0.25em] uppercase text-champagne-600 font-semibold font-sans">
@@ -738,19 +839,20 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
                 </span>
               ))}
             </div>
-            
+
             <h1 className="font-serif text-3xl sm:text-4xl text-stone-950 font-medium leading-tight">
               {translatedName}
             </h1>
-            
-            <div className="mt-2">
+
+            <p
+              data-testid="product-price-dh"
+              className="font-serif text-4xl sm:text-5xl text-champagne-700 font-extrabold leading-none tracking-tight"
+            >
+              {formatDhPrice(product.price)}
+            </p>
+
+            <div className="flex items-center justify-between pt-1">
               <ProductRating rating={product.rating} reviewsCount={product.reviews} size={14} />
-            </div>
-            
-            <div className="flex items-center justify-between pt-2">
-              <p className="font-serif text-2xl text-stone-900 font-medium font-bold">
-                {formatPrice(product.price)}
-              </p>
               <button
                 onClick={() => setShowShareModal(true)}
                 className="cursor-pointer flex items-center gap-1 text-xs tracking-wider text-stone-500 hover:text-champagne-600 transition-colors font-medium"
@@ -769,8 +871,8 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
             </p>
           </div>
 
-          {/* Mobile Purchase Section (below 640px) */}
-          <div className="sm:hidden space-y-5 max-lg:order-4">
+          {/* Unified selection + inline COD checkout */}
+          <div className="space-y-6 border-t border-champagne-100 pt-6 max-lg:order-4">
             {/* Choose Size or Variant */}
             {variantSelector || (
               <div className="space-y-3">
@@ -803,6 +905,7 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center border border-stone-200 bg-white px-2 py-1 rounded-sm">
                 <button
+                  type="button"
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
                   disabled={isOutOfStock}
                   className="p-2 text-stone-500 hover:text-stone-950 disabled:opacity-30 focus:outline-hidden"
@@ -812,6 +915,7 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
                 </button>
                 <span className="w-8 text-center text-xs font-semibold font-mono">{quantity}</span>
                 <button
+                  type="button"
                   onClick={() => setQuantity(Math.min(maxQuantity, quantity + 1))}
                   disabled={isOutOfStock || quantity >= maxQuantity}
                   className="p-2 text-stone-500 hover:text-stone-950 disabled:opacity-30 focus:outline-hidden"
@@ -821,6 +925,7 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
                 </button>
               </div>
               <button
+                type="button"
                 onClick={() => onToggleWishlist(product.id)}
                 className={`cursor-pointer p-3 border rounded-sm transition-all focus:outline-hidden ${
                   isFavorite ? 'border-champagne-500 text-champagne-500 bg-champagne-50' : 'border-stone-200 hover:border-stone-400 text-stone-400'
@@ -832,148 +937,213 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
               </button>
             </div>
 
-            {/* Primary Add to Cart — full width */}
+            {/* Secondary Add to Bag action — global cart is unchanged by direct orders */}
             <button
+              type="button"
               onClick={handleAddToBag}
               disabled={isOutOfStock}
-              className={`cursor-pointer w-full min-h-[56px] px-6 tracking-widest text-xs uppercase font-medium shadow-md transition-all duration-300 flex items-center justify-center gap-2 focus:outline-hidden active:scale-[0.99] ${
+              className={`cursor-pointer w-full min-h-[52px] px-6 tracking-widest text-xs uppercase font-medium border transition-all duration-300 flex items-center justify-center gap-2 focus:outline-hidden active:scale-[0.99] ${
                 isOutOfStock
-                  ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
-                  : 'bg-stone-900 hover:bg-champagne-600 text-white'
+                  ? 'bg-stone-100 text-stone-400 border-stone-200 cursor-not-allowed'
+                  : 'bg-white text-stone-900 border-stone-300 hover:border-champagne-500 hover:text-champagne-700'
               }`}
             >
               <ShoppingBag size={16} />
               {isOutOfStock ? t('productDetail.soldOut') : t('productDetail.addToCart')}
             </button>
 
-            {/* Buy Now — full width */}
-            {!isOutOfStock && (
+            {addedMessage && (
+              <div className="text-center bg-emerald-50 text-emerald-800 text-xs py-2 rounded-sm border border-emerald-100 font-sans tracking-wide">
+                {t('productDetail.added')}
+              </div>
+            )}
+
+            {availabilityToConfirm && (
+              <p className="text-[11px] leading-relaxed text-champagne-700 bg-champagne-50 border border-champagne-100 px-3 py-2 font-sans">
+                {t('productDetail.checkout.availabilityNote')}
+              </p>
+            )}
+
+            {/* Compact order summary */}
+            <div data-testid="order-summary" className="rounded-lg border border-champagne-100 bg-white p-4 sm:p-5 space-y-4">
+              <h3 className="text-xs tracking-widest uppercase text-stone-800 font-semibold">
+                {t('productDetail.checkout.summaryHeading')}
+              </h3>
+
+              <div className="flex gap-3">
+                <img
+                  src={galleryImages[activeImageIndex] || galleryImages[0]}
+                  alt={primaryImageAlt}
+                  loading="lazy"
+                  className="w-16 h-16 rounded-sm border border-stone-100 object-cover shrink-0"
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="font-serif text-sm text-stone-900 font-semibold leading-snug">{translatedName}</p>
+                  <p className="text-[11px] text-stone-500 font-sans">
+                    {t('productDetail.checkout.selectedLabel')}: {selectedOrderLabel}
+                  </p>
+                  <p className="text-[11px] text-stone-500 font-sans">
+                    {t('productDetail.checkout.quantityLabel')}: {quantity}
+                  </p>
+                  <p className="text-[11px] text-stone-500 font-sans">
+                    {t('productDetail.checkout.unitPriceLabel')}:{' '}
+                    <span data-testid="product-unit-price-dh" className="font-semibold text-stone-800">
+                      {formatDhPrice(product.price)}
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2 border-t border-stone-100 pt-3 text-xs font-sans">
+                <div className="flex justify-between gap-3 text-stone-500">
+                  <span>{t('productDetail.checkout.subtotalLabel')}</span>
+                  <span className="font-semibold text-stone-800">{formatDhPrice(orderSubtotalDh)}</span>
+                </div>
+                <div className="flex justify-between gap-3 text-stone-500">
+                  <span>{t('productDetail.checkout.shippingLabel')}</span>
+                  <span className="font-semibold text-emerald-700">{t('productDetail.checkout.shippingFree')}</span>
+                </div>
+                <div className="flex justify-between items-baseline gap-3 border-t border-dashed border-champagne-100 pt-2">
+                  <span className="text-xs uppercase tracking-widest text-stone-700 font-semibold">
+                    {t('productDetail.checkout.totalLabel')}
+                  </span>
+                  <span data-testid="product-total-dh" className="font-serif text-2xl text-champagne-700 font-extrabold">
+                    {formatDhPrice(orderTotalDh)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Inline Cash on Delivery form */}
+            <form onSubmit={handleCodSubmit} data-testid="direct-cod-form" className="rounded-lg border border-champagne-200 bg-[#FFFDFB] p-4 sm:p-6 space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-xs tracking-widest uppercase text-stone-800 font-semibold">
+                  {t('productDetail.checkout.heading')}
+                </h3>
+                <p className="text-[11px] leading-relaxed text-stone-500 font-sans">
+                  {t('productDetail.checkout.codNote')}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block space-y-1.5">
+                  <span className="text-[10px] uppercase tracking-wider text-stone-500 font-semibold">{t('productDetail.checkout.nameLabel')}</span>
+                  <input
+                    type="text"
+                    required
+                    autoComplete="name"
+                    value={codCustomerName}
+                    onChange={(e) => setCodCustomerName(e.target.value)}
+                    className="w-full bg-white text-xs px-3 py-3 rounded-sm border border-stone-200 focus:outline-hidden focus:border-champagne-400"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="text-[10px] uppercase tracking-wider text-stone-500 font-semibold">{t('productDetail.checkout.phoneLabel')}</span>
+                  <input
+                    type="tel"
+                    required
+                    autoComplete="tel"
+                    value={codCustomerPhone}
+                    onChange={(e) => setCodCustomerPhone(e.target.value)}
+                    className="w-full bg-white text-xs px-3 py-3 rounded-sm border border-stone-200 focus:outline-hidden focus:border-champagne-400"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="text-[10px] uppercase tracking-wider text-stone-500 font-semibold">{t('productDetail.checkout.emailLabel')}</span>
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    value={codCustomerEmail}
+                    onChange={(e) => setCodCustomerEmail(e.target.value)}
+                    className="w-full bg-white text-xs px-3 py-3 rounded-sm border border-stone-200 focus:outline-hidden focus:border-champagne-400"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="text-[10px] uppercase tracking-wider text-stone-500 font-semibold">{t('productDetail.checkout.countryLabel')}</span>
+                  <input
+                    type="text"
+                    required
+                    autoComplete="country-name"
+                    value={codCustomerCountry}
+                    onChange={(e) => setCodCustomerCountry(e.target.value)}
+                    className="w-full bg-white text-xs px-3 py-3 rounded-sm border border-stone-200 focus:outline-hidden focus:border-champagne-400"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="text-[10px] uppercase tracking-wider text-stone-500 font-semibold">{t('productDetail.checkout.cityLabel')}</span>
+                  <input
+                    type="text"
+                    required
+                    autoComplete="address-level2"
+                    value={codCustomerCity}
+                    onChange={(e) => setCodCustomerCity(e.target.value)}
+                    className="w-full bg-white text-xs px-3 py-3 rounded-sm border border-stone-200 focus:outline-hidden focus:border-champagne-400"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="text-[10px] uppercase tracking-wider text-stone-500 font-semibold">{t('productDetail.checkout.apartmentLabel')}</span>
+                  <input
+                    type="text"
+                    autoComplete="address-line2"
+                    value={codCustomerApartment}
+                    onChange={(e) => setCodCustomerApartment(e.target.value)}
+                    className="w-full bg-white text-xs px-3 py-3 rounded-sm border border-stone-200 focus:outline-hidden focus:border-champagne-400"
+                  />
+                </label>
+
+                <label className="block space-y-1.5 sm:col-span-2">
+                  <span className="text-[10px] uppercase tracking-wider text-stone-500 font-semibold">{t('productDetail.checkout.streetLabel')}</span>
+                  <input
+                    type="text"
+                    required
+                    autoComplete="address-line1"
+                    value={codCustomerStreet}
+                    onChange={(e) => setCodCustomerStreet(e.target.value)}
+                    className="w-full bg-white text-xs px-3 py-3 rounded-sm border border-stone-200 focus:outline-hidden focus:border-champagne-400"
+                  />
+                </label>
+
+                <label className="block space-y-1.5 sm:col-span-2">
+                  <span className="text-[10px] uppercase tracking-wider text-stone-500 font-semibold">{t('productDetail.checkout.notesLabel')}</span>
+                  <textarea
+                    rows={3}
+                    value={codOrderNotes}
+                    onChange={(e) => setCodOrderNotes(e.target.value)}
+                    className="w-full bg-white text-xs px-3 py-3 rounded-sm border border-stone-200 focus:outline-hidden focus:border-champagne-400 resize-y"
+                  />
+                </label>
+              </div>
+
+              {codError && (
+                <p role="alert" className="text-xs text-rose-600 font-semibold font-sans">
+                  {codError}
+                </p>
+              )}
+
               <button
-                onClick={handleBuyNow}
-                className={`cursor-pointer w-full min-h-[56px] px-6 tracking-widest text-xs uppercase font-medium shadow-md transition-all duration-300 flex items-center justify-center gap-2 focus:outline-hidden active:scale-[0.99] ${
-                  isOutOfStock
-                    ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                type="submit"
+                data-testid="commander-cta"
+                disabled={codSubmitting || isOutOfStock}
+                aria-busy={codSubmitting}
+                className={`cursor-pointer w-full min-h-[60px] px-6 tracking-widest text-xs sm:text-sm uppercase font-bold shadow-lg transition-all duration-300 flex items-center justify-center gap-3 focus:outline-hidden active:scale-[0.99] ${
+                  codSubmitting || isOutOfStock
+                    ? 'bg-stone-300 text-stone-500 cursor-not-allowed'
                     : 'bg-champagne-500 hover:bg-champagne-600 text-white'
                 }`}
               >
-                <ShoppingBag size={16} />
-                {t('productDetail.buyNow')}
-              </button>
-            )}
-
-            {addedMessage && (
-              <div className="text-center bg-emerald-50 text-emerald-800 text-xs py-2 rounded-sm border border-emerald-100 font-sans tracking-wide">
-                {t('productDetail.added')}
-              </div>
-            )}
-          </div>
-
-          {/* Size / Variant Form Selector (Desktop / Tablet) */}
-          <div className="hidden sm:block space-y-3 max-lg:order-4">
-            {variantSelector || (
-              <div className="space-y-3">
-                <div className="flex justify-between items-baseline">
-                  <h3 className="text-xs tracking-widest uppercase text-stone-800 font-semibold">{t('productDetail.sizeHeading')}</h3>
-                  <a href="#" className="text-[10px] text-champagne-600 hover:underline hover:text-champagne-700 font-semibold">
-                    {t('productDetail.sizingGuide')}
-                  </a>
-                </div>
-
-                <div className="grid grid-cols-3 gap-3">
-                  {sizeOptions.map((opt) => (
-                    <button
-                      key={opt.label}
-                      onClick={() => setSelectedSize(opt.label)}
-                      className={`cursor-pointer p-3 border rounded-md text-center transition-all focus:outline-hidden ${
-                        selectedSize === opt.label
-                          ? 'border-champagne-500 bg-luxe-pink-50 text-champagne-600 font-semibold'
-                          : 'border-stone-200 hover:border-stone-400 text-stone-700 bg-white'
-                      }`}
-                    >
-                      <span className="block text-xs font-semibold">{opt.label.split(' ')[0]}</span>
-                      <span className="text-[9px] text-stone-400 mt-0.5 block">{opt.label.split(' ')[1]}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Quantity Controls and Add to Cart Button Block (Desktop / Tablet) */}
-          <div className="hidden sm:block space-y-4 pt-4 max-lg:order-4">
-            
-            <div className="flex gap-4 items-center">
-              
-              {/* Quantity Increments */}
-              <div className="flex items-center border border-stone-200 bg-white px-2 py-1 rounded-sm">
-                <button
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  disabled={isOutOfStock}
-                  className="p-2 text-stone-500 hover:text-stone-950 disabled:opacity-30 focus:outline-hidden"
-                  aria-label={t('productDetail.decreaseQty')}
-                >
-                  <Minus size={14} />
-                </button>
-                <span className="w-8 text-center text-xs font-semibold font-mono">{quantity}</span>
-                <button
-                  onClick={() => setQuantity(Math.min(maxQuantity, quantity + 1))}
-                  disabled={isOutOfStock || quantity >= maxQuantity}
-                  className="p-2 text-stone-500 hover:text-stone-950 disabled:opacity-30 focus:outline-hidden"
-                  aria-label={t('productDetail.increaseQty')}
-                >
-                  <Plus size={14} />
-                </button>
-              </div>
-
-              {/* Add to Bag Trigger */}
-              <button
-                onClick={handleAddToBag}
-                disabled={isOutOfStock}
-                className={`cursor-pointer flex-1 py-4 px-6 tracking-widest text-xs uppercase font-medium shadow-md transition-all duration-300 flex items-center justify-center gap-2 focus:outline-hidden ${
-                  isOutOfStock
-                    ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
-                    : 'bg-stone-900 hover:bg-champagne-600 text-white'
-                }`}
-              >
-                <ShoppingBag size={14} />
-                {isOutOfStock ? t('productDetail.soldOut') : t('productDetail.addToCart')}
+                {codSubmitting && (
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />
+                )}
+                {t('productDetail.checkout.commandButton', { total: formatDhAmount(orderTotalDh) })}
               </button>
 
-              {/* Buy Now Trigger */}
-              {!isOutOfStock && (
-                <button
-                  onClick={handleBuyNow}
-                  className={`cursor-pointer flex-1 py-4 px-6 tracking-widest text-xs uppercase font-medium shadow-md transition-all duration-300 flex items-center justify-center gap-2 focus:outline-hidden ${
-                    isOutOfStock
-                      ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
-                      : 'bg-champagne-500 hover:bg-champagne-600 text-white'
-                  }`}
-                >
-                  <ShoppingBag size={14} />
-                  {t('productDetail.buyNow')}
-                </button>
-              )}
-
-              {/* Add to Wishlist Toggle */}
-              <button
-                onClick={() => onToggleWishlist(product.id)}
-                className={`cursor-pointer p-4 border rounded-sm transition-all focus:outline-hidden ${
-                  isFavorite ? 'border-champagne-500 text-champagne-500 bg-champagne-50' : 'border-stone-200 hover:border-stone-400 text-stone-400'
-                }`}
-                title={t('productDetail.addToWishlist')}
-              >
-                <Heart size={16} className={isFavorite ? 'fill-champagne-500' : ''} />
-              </button>
-
-            </div>
-
-            {/* Micro Add Alert */}
-            {addedMessage && (
-              <div className="text-center bg-emerald-50 text-emerald-800 text-xs py-2 rounded-sm border border-emerald-100 font-sans tracking-wide">
-                {t('productDetail.added')}
-              </div>
-            )}
-
+              <div className="h-20 sm:hidden" aria-hidden="true" />
+            </form>
           </div>
 
           {/* Trust Badges */}
