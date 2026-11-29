@@ -210,12 +210,31 @@ try {
   assert.ok(serverSource.includes('if (createdNewOrder) {'), 'enqueue must be gated by new-order state');
   assert.ok(serverSource.includes('createdNewOrder = saved.id === orderId;'), 'RPC replays must not count as new orders');
   assert.ok(serverSource.includes("app.post('/api/telegram/process-outbox'"), 'worker route must exist');
+  assert.ok(serverSource.includes('const cronSecret = process.env.CRON_SECRET;'), 'worker must read CRON_SECRET');
+  assert.ok(serverSource.includes('Bearer ${cronSecret}'), 'worker must require Bearer CRON_SECRET');
   assert.ok(serverSource.includes("app.post('/api/admin/telegram/requeue/:orderId', requireAdmin"), 'admin requeue must be admin-only');
   assert.ok(!serverSource.includes('VITE_TELEGRAM'), 'Telegram secrets must not be exposed to client bundles');
 
   const vercelConfig = JSON.parse(fs.readFileSync(path.join(packageRoot, 'vercel.json'), 'utf8'));
-  assert.ok(!Object.prototype.hasOwnProperty.call(vercelConfig, 'schedules'), 'production schedules must remain unconfigured');
+  assert.ok(Object.prototype.hasOwnProperty.call(vercelConfig, 'schedules'), 'Vercel Schedules must be configured');
+  assert.equal(
+    vercelConfig.schedules?.['telegram-order-notifications']?.schedule,
+    '*/15 * * * *',
+    'schedule must use the documented five-field cron expression'
+  );
+  assert.equal(
+    vercelConfig.schedules?.['telegram-order-notifications']?.path,
+    '/api/telegram/process-outbox',
+    'schedule must target the Telegram worker path'
+  );
+  assert.equal(
+    vercelConfig.schedules?.['telegram-order-notifications']?.requestMethod,
+    'POST',
+    'schedule must use POST'
+  );
   assert.ok(!Object.prototype.hasOwnProperty.call(vercelConfig, 'crons'), 'legacy crons must remain unconfigured');
+  assert.ok(Array.isArray(vercelConfig.rewrites), 'existing rewrites must be preserved');
+  assert.ok(vercelConfig.functions?.['api/**/*.ts'], 'existing function configuration must be preserved');
 
   const envExample = fs.readFileSync(path.join(packageRoot, '.env.example'), 'utf8');
   for (const name of [
