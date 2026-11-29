@@ -255,12 +255,16 @@ try {
     assert.ok(/Telegram/i.test(privacy), `${copy.locale} Privacy Policy must describe Telegram notifications`);
     assert.ok(privacy.includes('G-CDFRLYK1W3'), `${copy.locale} Privacy Policy must preserve GA4 disclosure`);
     assert.ok(
+      !/tracking number|track your order|suivi de commande|تتبع الطلب|تتبعي طلب/i.test(privacy),
+      `${copy.locale} Privacy Policy must not promise self-service tracking`
+    );
+    assert.ok(
       privacy.toLowerCase().includes(copy.cod.toLowerCase()),
       `${copy.locale} Privacy Policy must describe COD-only checkout`
     );
     assert.ok(
       privacy.toLowerCase().includes(copy.access.toLowerCase()),
-      `${copy.locale} Privacy Policy must describe access-code lookup`
+      `${copy.locale} Privacy Policy must describe access-code exclusion`
     );
   }
   const privacyPageSource = fs.readFileSync(path.join(packageRoot, 'src/pages/PrivacyPolicy.tsx'), 'utf8');

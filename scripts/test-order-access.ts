@@ -23,6 +23,7 @@ const confirmationSource = fs.readFileSync(path.join(packageRoot, 'src/pages/Ord
 const trackSource = fs.readFileSync(path.join(packageRoot, 'src/pages/TrackOrder.tsx'), 'utf8');
 const adminSource = fs.readFileSync(path.join(packageRoot, 'src/pages/AdminDashboard.tsx'), 'utf8');
 const appSource = fs.readFileSync(path.join(packageRoot, 'src/App.tsx'), 'utf8');
+const footerSource = fs.readFileSync(path.join(packageRoot, 'src/components/Footer.tsx'), 'utf8');
 const migrationSource = fs.readFileSync(
   path.join(packageRoot, 'supabase/migrations/20261129010000_secure_order_access.sql'),
   'utf8'
@@ -40,9 +41,21 @@ assert.ok(
   'cart must not put email in navigation params'
 );
 assert.ok(!confirmationSource.includes("urlParams.get('email')"), 'confirmation must not read email from URL');
-assert.match(confirmationSource, /'X-Order-Access-Token': accessCode/);
-assert.ok(!trackSource.includes('emailLabel'), 'tracking must not ask for email');
-assert.match(trackSource, /'X-Order-Access-Token': accessCode\.trim\(\)/);
+assert.ok(!confirmationSource.includes('accessCode'), 'thank-you page must not show or read an access code');
+assert.ok(!confirmationSource.includes('estimatedDelivery'), 'thank-you page must not show an estimated delivery');
+assert.ok(!/5\s*[–-]\s*7/.test(confirmationSource), 'thank-you page must not promise a 5-7 day delivery');
+assert.match(confirmationSource, /\.get\('orderId'\)/, 'thank-you page must read the dynamic order ID');
+assert.match(
+  confirmationSource,
+  /encodeURIComponent\(t\('orderConfirmation\.whatsappMessage', \{ orderId \}\)\)/,
+  'WhatsApp URL must encode the dynamic order ID'
+);
+assert.ok(!confirmationSource.includes('/api/orders/'), 'thank-you page must not perform a public order lookup');
+assert.ok(!trackSource.includes('/api/orders/'), 'support page must not expose a public order lookup');
+assert.ok(!trackSource.includes('X-Order-Access-Token'), 'support page must not ask for an access code');
+assert.ok(!trackSource.includes('emailLabel'), 'support page must not ask for email');
+assert.ok(!footerSource.includes("'/track-order'"), 'no public track-order navigation link may be exposed');
+assert.ok(!appSource.includes("case 'track-order':"), 'no public track-order navigation action may be exposed');
 assert.ok(!appSource.includes("params.set('email'"), 'legacy URL handler must not forward email');
 assert.ok(migrationSource.includes('access_token_hash'));
 assert.ok(migrationSource.includes('p_access_token_hash'));
@@ -66,13 +79,26 @@ assert.ok(serverDBSource.includes('.update({ access_token_hash: accessTokenHash 
 assert.ok(adminSource.includes('access-token/rotate'), 'admin UI must call the rotation endpoint');
 assert.ok(adminSource.includes('rotateAccessConfirm'), 'admin must confirm rotation explicitly');
 assert.ok(adminSource.includes('rotateAccessHelp'), 'admin must be told to verify identity by phone');
-assert.ok(cartSource.includes('cart.accessCodeNotice'), 'checkout must tell customers to save the code');
-assert.ok(trackSource.includes('trackOrder.recoveryHelp'), 'tracking must explain support recovery');
-assert.ok(confirmationSource.includes('missingAccessCode'), 'confirmation must explain a missing code');
+assert.ok(cartSource.includes('cart.accessCodeNotice'), 'checkout must show the support-led notice');
+assert.ok(trackSource.includes('trackOrder.whatsappMessage'), 'support page must use the contact-support copy');
+assert.ok(confirmationSource.includes('orderConfirmation.whatsappMessage'), 'confirmation must use the Arabic WhatsApp template');
 assert.ok(
   !/console\.(log|error|warn)\([^\n]*accessToken/.test(serverSource),
   'plaintext access codes must never be logged'
 );
+
+for (const locale of ['en', 'fr', 'ar']) {
+  const source = fs.readFileSync(path.join(packageRoot, `src/i18n/${locale}.ts`), 'utf8');
+  const start = source.indexOf('  orderConfirmation: {');
+  const endMatch = start >= 0 ? source.slice(start).match(/\r?\n  \},\r?\n\r?\n  contact:/) : null;
+  const end = endMatch && endMatch.index !== undefined ? start + endMatch.index : -1;
+  assert.ok(start >= 0 && end > start, `${locale} order confirmation copy must exist`);
+  const block = source.slice(start, end);
+  assert.ok(!block.includes('accessCode'), `${locale} confirmation copy must not mention access codes`);
+  assert.ok(!block.includes('estimatedDelivery'), `${locale} confirmation copy must not mention delivery estimates`);
+  assert.ok(!/5\s*[–-]\s*7/.test(block), `${locale} confirmation copy must not promise 5-7 days`);
+  assert.ok(block.includes('whatsappMessage') && block.includes('{orderId}'), `${locale} confirmation must keep the dynamic Arabic WhatsApp template`);
+}
 
 // --- Mock Supabase ----------------------------------------------------------
 const productRow = {
