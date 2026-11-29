@@ -71,19 +71,19 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
                 onPageChange('home');
                 setMobileMenuOpen(false);
               }}
-              className="cursor-pointer group flex flex-col items-center sm:items-start focus:outline-hidden"
+              className={`cursor-pointer group flex flex-col items-center ${isHome ? 'sm:items-start' : 'md:items-start'} focus:outline-hidden`}
               id="brand-logo-btn"
             >
               <img
                 src="/images/diamond-logo.png"
                 alt=""
                 aria-hidden="true"
-                className={`block shrink-0 w-10 h-auto mb-1 sm:mb-1.5 ${isHome ? 'sm:hidden' : 'hidden'}`}
+                className={`block shrink-0 w-10 h-auto ${isHome ? 'mb-1 sm:mb-1.5 sm:hidden' : 'mb-0 md:hidden'}`}
               />
-              <span className={`font-serif text-[21px] max-[419px]:text-[19px] sm:text-3xl ${isHome ? 'text-champagne-700 sm:text-champagne-500' : 'text-champagne-500'} tracking-[0.3em] max-[419px]:tracking-[0.17em] font-bold italic uppercase transition-all duration-300 group-hover:opacity-80`}>
+              <span className={`font-serif text-[21px] max-[419px]:text-[19px] sm:text-3xl ${isHome ? 'text-champagne-700 sm:text-champagne-500' : 'text-champagne-500'} ${isHome ? '' : 'sr-only md:not-sr-only'} tracking-[0.3em] max-[419px]:tracking-[0.17em] font-bold italic uppercase transition-all duration-300 group-hover:opacity-80`}>
                 ccjaouhara
               </span>
-              <span className={`text-[8px] tracking-[0.4em] uppercase font-sans -mt-0.5 font-semibold hidden sm:block ${isHome ? 'text-champagne-400 sm:text-stone-400' : 'text-stone-400'}`}>
+              <span className={`text-[8px] tracking-[0.4em] uppercase font-sans -mt-0.5 font-semibold hidden ${isHome ? 'sm:block text-champagne-400 sm:text-stone-400' : 'md:block text-stone-400'}`}>
                 {t('nav.fineJewelry')}
               </span>
             </button>
