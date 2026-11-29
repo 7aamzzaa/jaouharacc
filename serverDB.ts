@@ -424,7 +424,10 @@ export async function createOrderWithStock(orderData: Omit<Order, 'created_at' |
       p_discount_code: orderData.discount_code ?? null,
       p_total: orderData.total,
       p_idempotency_key: orderData.idempotency_key ?? null,
-      p_status: orderData.status || 'pending'
+      p_status: orderData.status || 'pending',
+      // New RPC parameter. The migration must be applied before this code is
+      // deployed; there is deliberately no fallback to a token-less order.
+      p_access_token_hash: orderData.access_token_hash ?? null
     });
 
     if (error) {
@@ -536,6 +539,35 @@ export async function updateOrderStatus(id: string, status: Order['status']): Pr
   orders[orderIndex].status = status;
   writeLocal(ORDERS_FILE, JSON.stringify(orders, null, 2), 'utf-8');
   return orders[orderIndex];
+}
+
+// Admin-only recovery: rotate the customer access-code digest without reading
+// or writing any other order field. The plaintext token never reaches this
+// layer; only its SHA-256 hash is persisted.
+export async function rotateOrderAccessTokenHash(id: string, accessTokenHash: string): Promise<boolean> {
+  if (supabaseMode) {
+    const client = requireSupabaseForOrders();
+    const { data, error } = await client
+      .from('orders')
+      .update({ access_token_hash: accessTokenHash })
+      .eq('id', id)
+      .select('id');
+    if (error) {
+      throw new Error('Order access code update failed: ' + (error.message || 'unknown database error'));
+    }
+    if (!Array.isArray(data) || data.length === 0) {
+      return false;
+    }
+    await mirrorOrdersToDisk();
+    return true;
+  }
+
+  const orders = await getOrders();
+  const order = orders.find(o => o.id === id);
+  if (!order) return false;
+  order.access_token_hash = accessTokenHash;
+  writeLocal(ORDERS_FILE, JSON.stringify(orders, null, 2), 'utf-8');
+  return true;
 }
 
 // ------------------------------------------------------------------------

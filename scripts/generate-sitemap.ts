@@ -21,6 +21,7 @@ const STATIC_INDEXABLE_PATHS = [
   '/about',
   '/press',
   '/contact',
+  '/privacy',
 ];
 
 function normalizeSlug(slug: unknown, label: string): string {

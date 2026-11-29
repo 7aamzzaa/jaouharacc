@@ -64,8 +64,41 @@ export interface Order {
   discount_code?: string;
   total: number;
   idempotency_key?: string;
+  // Server-only SHA-256 digest of the one-time customer access code.
+  access_token_hash?: string;
   status: 'pending' | 'awaiting_availability' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
   created_at: string;
+}
+
+// Public DTO for customer-facing order lookup. Deliberately excludes every
+// customer contact field, delivery address, notes, idempotency key and token
+// digest. The plaintext access code is returned only once by order creation.
+export interface PublicOrderItem {
+  product_id: string;
+  name: string;
+  price: number;
+  quantity: number;
+  selected_size: string;
+  image: string;
+  variant_id?: string;
+  variant_sku?: string;
+  variant_finish?: string;
+  variant_color?: string;
+  variant_label?: string;
+  availability_to_confirm?: boolean;
+}
+
+export interface PublicOrder {
+  id: string;
+  status: Order['status'];
+  created_at: string;
+  payment_method: string;
+  items: PublicOrderItem[];
+  subtotal: number;
+  shipping_cost: number;
+  discount_amount: number;
+  discount_code: string;
+  total: number;
 }
 
 export interface BlogPost {
@@ -124,4 +157,14 @@ export interface Review {
   comment: string;
   createdAt: string;
   status: 'pending' | 'approved' | 'rejected';
+}
+
+// Public DTO: never expose customer email or moderation status to shoppers.
+export interface PublicReview {
+  id: string;
+  product_id: string;
+  customerName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
 }

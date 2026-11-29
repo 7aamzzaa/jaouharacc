@@ -1,6 +1,6 @@
-import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { Minus, Plus, ShoppingBag, Heart, Scale, RefreshCw, ArrowLeft, ArrowRight, ExternalLink, Truck, CheckCircle } from 'lucide-react';
-import { Product, ProductVariant, Review } from '../types';
+import { Product, ProductVariant, PublicReview } from '../types';
 import ProductRating from '../components/ProductRating';
 import ProductCard from '../components/ProductCard';
 import { useTranslation } from '../i18n';
@@ -8,6 +8,7 @@ import { getLocalizedCategoryLabel, getProductLocalizedFields } from '../i18n/pr
 import { ACCENT_LABEL_KEYS, FINISH_LABEL_KEYS, getVariantLabel } from '../i18n/variantLabels';
 import { getDefaultVariant, getMaxQuantity, getVariantById, isAvailabilityToConfirm, resolveVariantOrDefault } from '../data/productOptions';
 import { useCurrency } from '../CurrencyContext';
+import { trackViewItem } from '../analytics/ga4';
 
 const FAQAccordion = lazy(() => import('../components/FAQAccordion'));
 const ShareModal = lazy(() => import('../components/ShareModal'));
@@ -45,8 +46,9 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
   const [addedMessage, setAddedMessage] = useState<boolean>(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const { t, lang, dir } = useTranslation();
+  const trackedViewRef = useRef<string | null>(null);
 
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviews, setReviews] = useState<PublicReview[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
 
   const fetchReviews = useCallback(async () => {
@@ -55,7 +57,7 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
     try {
       const response = await fetch(`/api/reviews?product_id=${product.id}`);
       if (response.ok) {
-        const data = await response.json();
+        const data: PublicReview[] = await response.json();
         setReviews(data);
       }
     } catch {
@@ -116,6 +118,21 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
   useEffect(() => {
     setActiveImageIndex(0);
   }, [selectedVariantId]);
+
+  // Track a single view_item per product view. The wrapper suppresses this
+  // until the customer has explicitly granted analytics consent.
+  useEffect(() => {
+    if (!product || trackedViewRef.current === product.id) return;
+    trackedViewRef.current = product.id;
+    trackViewItem({
+      id: product.id,
+      name: localizedProduct.name || product.name,
+      category: product.category,
+      price: product.price,
+      variantId: selectedVariant?.id,
+      variantLabel: selectedVariantLabel || undefined,
+    });
+  }, [product, localizedProduct.name, selectedVariant?.id, selectedVariantLabel]);
 
   // Dynamic SEO Meta tags injection
   useEffect(() => {

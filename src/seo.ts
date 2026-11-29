@@ -13,6 +13,7 @@ const INDEXABLE_EXACT_PATHS = new Set([
   '/about',
   '/press',
   '/contact',
+  '/privacy',
 ]);
 
 const NOINDEX_FOLLOW_PATHS = new Set(['/track-order']);

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import path from 'path';
 import Stripe from 'stripe';
 import {
@@ -44,9 +45,18 @@ import {
   initializeSupabaseStartup,
   getProductStock,
   decrementProductStock,
-  restoreProductStock
+  restoreProductStock,
+  rotateOrderAccessTokenHash
 } from './serverDB';
-import { Product, ProductVariant, Review, Order } from './src/types';
+import { Product, ProductVariant, Review, PublicReview, Order, PublicOrder, PublicOrderItem } from './src/types';
+import { collectOriginalImageUrls } from './src/telegram/orderMessage';
+import { redactedTelegramError } from './src/telegram/client';
+import {
+  enqueueTelegramNotification,
+  processTelegramOutbox,
+  requeueExistingOrderNotification,
+  SupabaseLike
+} from './src/telegram/outbox';
 
 export const app = express();
 const PORT = 3000;
@@ -75,6 +85,82 @@ function lookupIdempotency(key: string): string | null {
   return entry.orderId;
 }
 
+// ------------------------------------------------------------------------
+// CUSTOMER ORDER ACCESS CODES
+// ------------------------------------------------------------------------
+// A fresh 256-bit code is generated per new order. Only its SHA-256 digest is
+// persisted; the plaintext is returned once to the browser that created the
+// order and is never written to URLs, analytics, Telegram messages or logs.
+const ORDER_ACCESS_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+function generateOrderAccessToken(): string {
+  return randomBytes(32).toString('base64url');
+}
+
+function hashOrderAccessToken(token: string): string {
+  return createHash('sha256').update(token, 'utf8').digest('hex');
+}
+
+function verifyOrderAccessToken(token: string, storedHash: string | undefined): boolean {
+  const provided = Buffer.from(hashOrderAccessToken(token), 'hex');
+  const hasValidStoredHash = Boolean(storedHash && /^[0-9a-f]{64}$/.test(storedHash));
+  const expected = hasValidStoredHash
+    ? Buffer.from(storedHash as string, 'hex')
+    : Buffer.alloc(32);
+  // Always run the constant-time comparison, even for missing legacy hashes,
+  // so unknown orders cannot be distinguished from wrong codes by timing.
+  const matches = timingSafeEqual(provided, expected);
+  return hasValidStoredHash && matches;
+}
+
+function readOrderAccessToken(req: express.Request): string | null {
+  const direct = req.get('x-order-access-token')?.trim();
+  if (direct) return ORDER_ACCESS_TOKEN_PATTERN.test(direct) ? direct : null;
+  const authorization = req.get('authorization')?.trim();
+  const bearer = authorization?.match(/^Bearer\s+(\S+)$/i)?.[1];
+  return bearer && ORDER_ACCESS_TOKEN_PATTERN.test(bearer) ? bearer : null;
+}
+
+function toPublicOrder(order: Order): PublicOrder {
+  const items: PublicOrderItem[] = order.items.map((item) => {
+    const safe: PublicOrderItem = {
+      product_id: item.product_id,
+      name: item.name,
+      price: item.price,
+      quantity: item.quantity,
+      selected_size: item.selected_size,
+      image: item.image
+    };
+    if (item.variant_id) safe.variant_id = item.variant_id;
+    if (item.variant_sku) safe.variant_sku = item.variant_sku;
+    if (item.variant_finish) safe.variant_finish = item.variant_finish;
+    if (item.variant_color) safe.variant_color = item.variant_color;
+    if (item.variant_label) safe.variant_label = item.variant_label;
+    if (item.availability_to_confirm !== undefined) {
+      safe.availability_to_confirm = item.availability_to_confirm;
+    }
+    return safe;
+  });
+
+  return {
+    id: order.id,
+    status: order.status,
+    created_at: order.created_at,
+    payment_method: order.payment_method,
+    items,
+    subtotal: order.subtotal,
+    shipping_cost: order.shipping_cost,
+    discount_amount: order.discount_amount,
+    discount_code: order.discount_code ?? '',
+    total: order.total
+  };
+}
+
+function toAdminOrder(order: Order): Omit<Order, 'access_token_hash'> {
+  const { access_token_hash: _accessTokenHash, ...safe } = order;
+  return safe;
+}
+
 // HTTP error carrying an explicit status code so handlers can map it.
 class HttpError extends Error {
   status: number;
@@ -93,13 +179,18 @@ app.use(express.urlencoded({ limit: '15mb', extended: true }));
 // ------------------------------------------------------------------------
 const rateLimitBuckets = new Map<string, { count: number; windowStart: number }>();
 
-function rateLimit(maxRequests: number, windowMs: number) {
+function rateLimit(maxRequests: number, windowMs: number, label: string) {
   return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    res.set('Cache-Control', 'no-store');
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    // Buckets must be scoped per endpoint. Sharing one bucket across unrelated
+    // routes would let checkout attempts exhaust the public lookup budget and
+    // would make an admin recovery request inherit a customer's rate limit.
+    const bucketKey = `${label}:${ip}`;
     const now = Date.now();
-    const rec = rateLimitBuckets.get(ip);
+    const rec = rateLimitBuckets.get(bucketKey);
     if (!rec || now - rec.windowStart >= windowMs) {
-      rateLimitBuckets.set(ip, { count: 1, windowStart: now });
+      rateLimitBuckets.set(bucketKey, { count: 1, windowStart: now });
       return next();
     }
     rec.count += 1;
@@ -525,7 +616,8 @@ app.get('/api/orders', requireAdmin, async (req, res) => {
   try {
     const orders = await getOrders();
     res.set('Cache-Control', 'no-store');
-    res.json(orders);
+    // Admin keeps fulfillment fields, but the token digest is never sent to any client.
+    res.json(orders.map(toAdminOrder));
   } catch (err: any) {
     console.error('[Orders API] Failed to load authoritative order list:', err);
     res.status(500).json({
@@ -539,7 +631,7 @@ app.get('/api/orders', requireAdmin, async (req, res) => {
 // The server is the sole authority for prices, shipping and totals.
 // Trusted client input is limited to customer/order info, product ids, quantities
 // and the selected size. Idempotency is enforced with X-Idempotency-Key.
-app.post('/api/orders', rateLimit(20, 15 * 60 * 1000), async (req, res) => {
+app.post('/api/orders', rateLimit(20, 15 * 60 * 1000, 'orders-create'), async (req, res) => {
   try {
     const idempotencyKey = (req.headers['x-idempotency-key'] as string | undefined || '').trim();
     if (!idempotencyKey) {
@@ -582,18 +674,23 @@ app.post('/api/orders', rateLimit(20, 15 * 60 * 1000), async (req, res) => {
       return res.status(400).json({ error: 'Invalid payment method' });
     }
 
+    // Generated before the commit so both Supabase and local-mode orders store
+    // the same digest. The plaintext is discarded on idempotency replays.
+    const accessToken = generateOrderAccessToken();
+    const accessTokenHash = hashOrderAccessToken(accessToken);
+
     // --- Idempotency check ---------------------------------------------------
     const existingOrderId = lookupIdempotency(idempotencyKey);
     if (existingOrderId) {
       const existing = await getOrderById(existingOrderId);
       if (existing) {
-        return res.json(existing);
+        return res.json(toPublicOrder(existing));
       }
     }
     const persistedDup = await getOrderByIdempotencyKey(idempotencyKey);
     if (persistedDup) {
       rememberIdempotency(idempotencyKey, persistedDup.id);
-      return res.json(persistedDup);
+      return res.json(toPublicOrder(persistedDup));
     }
 
     // --- Item validation ------------------------------------------------------
@@ -709,6 +806,7 @@ app.post('/api/orders', rateLimit(20, 15 * 60 * 1000), async (req, res) => {
     }));
 
     // --- Serialized commit: lock -> stock check -> decrement -> create ----------
+    let createdNewOrder = false;
     const created = await withOrderLock(async () => {
       // Re-check idempotency under the lock (guards simultaneous duplicate posts).
       const lockExistingOrderId = lookupIdempotency(idempotencyKey);
@@ -746,8 +844,12 @@ app.post('/api/orders', rateLimit(20, 15 * 60 * 1000), async (req, res) => {
             discount_code: normalizedDiscountCode,
             total,
             idempotency_key: idempotencyKey,
+            access_token_hash: accessTokenHash,
             status: initialStatus
           });
+          // The RPC may return an existing row on an idempotency replay. Only
+          // the server-generated ID identifies a genuinely new order.
+          createdNewOrder = saved.id === orderId;
           rememberIdempotency(idempotencyKey, saved.id);
           return saved;
         } catch (err: any) {
@@ -812,8 +914,11 @@ app.post('/api/orders', rateLimit(20, 15 * 60 * 1000), async (req, res) => {
           discount_code: normalizedDiscountCode,
           total,
           idempotency_key: idempotencyKey,
+          access_token_hash: accessTokenHash,
           status: initialStatus
         });
+        // Local-mode lock already returned the existing order on idempotency replay.
+        createdNewOrder = saved.id === orderId;
       } catch (err) {
         console.error('[Order Rollback] Order creation failed, restoring stock:', err);
         for (const d of decremented) {
@@ -826,7 +931,26 @@ app.post('/api/orders', rateLimit(20, 15 * 60 * 1000), async (req, res) => {
       return saved;
     });
 
-    return res.json(created);
+    if (createdNewOrder) {
+      try {
+        await enqueueTelegramNotification({
+          order: created,
+          imageUrls: collectOriginalImageUrls(resolved),
+          supabase: getSupabaseClient() as SupabaseLike | null,
+          env: process.env
+        });
+      } catch (err) {
+        // Notification enqueue is never allowed to affect a committed order.
+        console.warn(`[Telegram] Failed to enqueue notification for ${created.id}:`, redactedTelegramError(err));
+      }
+    }
+
+    // The plaintext code is returned exactly once, only for a genuinely new
+    // order. Idempotency replays receive the same safe DTO without the code.
+    return res.json({
+      ...toPublicOrder(created),
+      ...(createdNewOrder ? { accessToken } : {})
+    });
   } catch (err: any) {
     if (err instanceof HttpError) {
       return res.status(err.status).json({ error: err.message });
@@ -835,25 +959,27 @@ app.post('/api/orders', rateLimit(20, 15 * 60 * 1000), async (req, res) => {
   }
 });
 
-// Get single order by ID - Public, email-gated
-// If the order has a stored customer email, an ?email= query param must match it.
-// Orders stored with an empty email resolve by id alone (preserves legacy order confirmation UX).
-app.get('/api/orders/:id', async (req, res) => {
+// Public order lookup. Customer email and other personal data are never
+// accepted in URLs; a 256-bit access code is required in a request header.
+// Missing, malformed, invalid and unknown credentials all return the same 404.
+app.get('/api/orders/:id', rateLimit(50, 15 * 60 * 1000, 'orders-lookup'), async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   try {
-    const order = await getOrderById(req.params.id);
-    if (!order) {
+    const token = readOrderAccessToken(req);
+    if (!token) {
       return res.status(404).json({ error: 'Order not found' });
     }
-    const storedEmail = (order.customer_email || '').trim().toLowerCase();
-    if (storedEmail) {
-      const queryEmail = (req.query.email as string | undefined || '').trim().toLowerCase();
-      if (!queryEmail || queryEmail !== storedEmail) {
-        return res.status(404).json({ error: 'Order not found' });
-      }
+
+    const order = await getOrderById(req.params.id);
+    const valid = verifyOrderAccessToken(token, order?.access_token_hash);
+    if (!order || !valid) {
+      return res.status(404).json({ error: 'Order not found' });
     }
-    res.json(order);
-  } catch (err: any) {
-    res.status(500).json({ error: 'Failed to retrieve order', details: err.message });
+
+    res.json(toPublicOrder(order));
+  } catch {
+    // Do not return database details on a public endpoint.
+    res.status(500).json({ error: 'Failed to retrieve order' });
   }
 });
 
@@ -872,7 +998,7 @@ app.patch('/api/orders/:id', requireAdmin, async (req, res) => {
     if (!updated) {
       return res.status(404).json({ error: 'Order not found' });
     }
-    res.json(updated);
+    res.json(toAdminOrder(updated));
   } catch (err: any) {
     console.error('[Orders API] Failed to update order status:', err);
     res.status(500).json({
@@ -921,7 +1047,7 @@ app.get('/api/messages', requireAdmin, async (req, res) => {
 });
 
 // Submit a contact message from the public form
-app.post('/api/messages', rateLimit(10, 15 * 60 * 1000), async (req, res) => {
+app.post('/api/messages', rateLimit(10, 15 * 60 * 1000, 'messages'), async (req, res) => {
   try {
     const { fullName, email, phone, subject, message } = req.body;
     if (!fullName || !email || !message) {
@@ -986,7 +1112,7 @@ app.get('/api/newsletter', requireAdmin, async (req, res) => {
 });
 
 // Subscribe a new email (public form)
-app.post('/api/newsletter', rateLimit(5, 15 * 60 * 1000), async (req, res) => {
+app.post('/api/newsletter', rateLimit(5, 15 * 60 * 1000, 'newsletter'), async (req, res) => {
   try {
     const { email } = req.body;
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -1020,13 +1146,28 @@ app.delete('/api/newsletter/:id', requireAdmin, async (req, res) => {
 // Reviews API Endpoints
 // ------------------------------------------------------------------------
 
+// Explicit allowlist for public responses. Never spread stored review data here:
+// future private fields must not become public by accident.
+function toPublicReview(review: Review): PublicReview {
+  return {
+    id: review.id,
+    product_id: review.product_id,
+    customerName: review.customerName,
+    rating: review.rating,
+    comment: review.comment,
+    createdAt: review.createdAt
+  };
+}
+
 // Get reviews — public: ?product_id=xxx returns approved only; admin: no param returns all
 app.get('/api/reviews', async (req, res) => {
   try {
     const reviews = await getReviews();
     const { product_id } = req.query;
     if (product_id && typeof product_id === 'string') {
-      return res.json(reviews.filter(r => r.product_id === product_id && r.status === 'approved'));
+      return res.json(reviews
+        .filter(r => r.product_id === product_id && r.status === 'approved')
+        .map(toPublicReview));
     }
     // No product_id filter: full review list (including pending + customer emails) is admin-only
     if (!isAdminRequest(req)) {
@@ -1040,7 +1181,7 @@ app.get('/api/reviews', async (req, res) => {
 });
 
 // Submit a new review (public) — stored as pending
-app.post('/api/reviews', rateLimit(10, 15 * 60 * 1000), async (req, res) => {
+app.post('/api/reviews', rateLimit(10, 15 * 60 * 1000, 'reviews'), async (req, res) => {
   try {
     const { product_id, customerName, customerEmail, rating, comment } = req.body;
     if (!product_id || !customerName || rating == null || !comment) {
@@ -1061,7 +1202,7 @@ app.post('/api/reviews', rateLimit(10, 15 * 60 * 1000), async (req, res) => {
       rating: ratingNum,
       comment: truncate(comment, 2000)
     });
-    res.json(created);
+    res.json(toPublicReview(created));
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to save review', details: err.message });
   }
@@ -1165,77 +1306,83 @@ app.post('/api/upload', requireAdmin, async (req, res) => {
   }
 });
 
-// Stripe checkout sessions router
-// NEVER trust client-provided prices — resolve every product from the DB.
-app.post('/api/checkout/create-session', async (req, res) => {
-  try {
-    const { items, customer_name, customer_email } = req.body;
-
-    if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: 'Your cart is completely empty.' });
-    }
-
-    const appUrl = process.env.APP_URL || 'http://localhost:3000';
-    const stripe = getStripe();
-
-    // --- Validate items and resolve prices from the database -----------------
-    const resolved: { product: Product; quantity: number; selected_size: string }[] = [];
-    for (const raw of items) {
-      const productId = typeof raw?.product_id === 'string' ? raw.product_id.trim().slice(0, 200) : '';
-      if (!productId) {
-        return res.status(400).json({ error: 'Each item requires a product_id' });
-      }
-      if (typeof raw?.quantity !== 'number' || !Number.isInteger(raw.quantity) || raw.quantity < 1 || raw.quantity > 99) {
-        return res.status(400).json({ error: `Invalid quantity for product ${productId}` });
-      }
-      const product = await getProductById(productId);
-      if (!product || typeof product.price !== 'number' || product.price <= 0) {
-        return res.status(404).json({ error: `Product not found: ${productId}` });
-      }
-      resolved.push({ product, quantity: raw.quantity, selected_size: typeof raw?.selected_size === 'string' ? raw.selected_size.trim().slice(0, 120) : '' });
-    }
-
-    const subtotal = resolved.reduce((sum, r) => sum + r.product.price * r.quantity, 0);
-    const total = Math.max(0, subtotal);
-
-    const lineItems = resolved.map(r => ({
-      price_data: {
-        currency: 'usd',
-        product_data: {
-          name: r.product.name,
-          images: r.product.images?.[0] ? [r.product.images[0]] : [],
-          description: r.selected_size ? `Size: ${r.selected_size}` : undefined,
-        },
-        unit_amount: Math.round(r.product.price * 100),
-      },
-      quantity: r.quantity,
-    }));
-
-    const orderId = 'ORD-' + Math.random().toString(36).substr(2, 9).toUpperCase();
-
-    const session = await stripe.checkout.sessions.create({
-      payment_method_types: ['card'],
-      line_items: lineItems,
-      mode: 'payment',
-      success_url: `${appUrl}/order-confirmation?status=success&orderId=${orderId}&email=${encodeURIComponent(customer_email || '')}`,
-      cancel_url: `${appUrl}/cart`,
-      customer_email: customer_email,
-      metadata: {
-        orderId,
-        customer_name: customer_name || '',
-        customer_email: customer_email || '',
-        totalString: String(total)
-      }
-    });
-
-    return res.json({ id: session.id, url: session.url, simulated: false });
-  } catch (err: any) {
-    console.error('[Stripe Session] Failed to initiate payment stream:', err);
-    res.status(500).json({ 
-      error: 'Stripe gateway checkout failed', 
-      details: err.message || 'Check your Stripe secret API keys inside the Secrets environment variable configuration.' 
-    });
+// Telegram notification outbox worker. Registration/scheduling is intentionally
+// left unconfigured in vercel.json until the owner confirms the Vercel plan and
+// desired cadence. The route is protected by CRON_SECRET and never takes a
+// recipient, customer data, or order data from the request.
+app.post('/api/telegram/process-outbox', async (_req, res) => {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret || _req.headers.authorization !== `Bearer ${cronSecret}`) {
+    return res.status(401).json({ error: 'Unauthorized' });
   }
+
+  try {
+    const result = await processTelegramOutbox({
+      supabase: getSupabaseClient() as SupabaseLike | null,
+      env: process.env
+    });
+    return res.json(result);
+  } catch (err) {
+    console.warn('[Telegram] Outbox worker failed:', redactedTelegramError(err));
+    return res.status(500).json({ error: 'Telegram outbox worker failed' });
+  }
+});
+
+// Admin-only recovery for an order whose outbox enqueue failed. This only
+// creates an outbox row; it never changes the order, stock, status or cart.
+app.post('/api/admin/telegram/requeue/:orderId', requireAdmin, async (req, res) => {
+  try {
+    const order = await getOrderById(req.params.orderId);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+
+    const result = await requeueExistingOrderNotification({
+      order,
+      supabase: getSupabaseClient() as SupabaseLike | null,
+      env: process.env
+    });
+    return res.json(result);
+  } catch (err) {
+    console.warn('[Telegram] Admin requeue failed:', redactedTelegramError(err));
+    return res.status(500).json({ error: 'Telegram outbox requeue failed' });
+  }
+});
+
+// Admin-only access-code recovery. Customer identity MUST be verified by phone
+// before the plaintext code is shared. This writes only access_token_hash: it
+// never reads or changes customer fields, items, status, stock or the Telegram
+// outbox, and it never creates another order.
+app.post(
+  '/api/admin/orders/:id/access-token/rotate',
+  rateLimit(10, 15 * 60 * 1000, 'orders-rotate-access'),
+  requireAdmin,
+  async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const id = (req.params.id || '').trim();
+      if (!id) return res.status(400).json({ error: 'Order ID is required' });
+
+      const accessToken = generateOrderAccessToken();
+      const accessTokenHash = hashOrderAccessToken(accessToken);
+      const rotated = await rotateOrderAccessTokenHash(id, accessTokenHash);
+      if (!rotated) return res.status(404).json({ error: 'Order not found' });
+
+      // Returned once. Never logged, stored in a URL or sent to Telegram.
+      return res.json({
+        orderId: id,
+        accessToken,
+        guidance: 'Verify the customer by phone before sharing this code. It will not be shown again.'
+      });
+    } catch {
+      return res.status(500).json({ error: 'Failed to regenerate order access code' });
+    }
+  }
+);
+
+// Stripe / online card payments are not offered by CCJAOUHARA (COD only).
+// Keep the legacy route explicit so callers receive a JSON 404 instead of the
+// SPA fallback. No Stripe client is initialized and no session is created.
+app.post('/api/checkout/create-session', (_req, res) => {
+  res.status(404).json({ error: 'Stripe checkout is not available' });
 });
 
 // ------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 import { useState, useEffect, memo, Suspense, lazy } from 'react';
-import { Routes, Route, useNavigate, useLocation, useSearchParams, useParams } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate, useLocation, useSearchParams, useParams } from 'react-router-dom';
 import { ShoppingBag, ArrowRight, ArrowLeft, X, ShieldCheck, Gem, Heart } from 'lucide-react';
 
 import { Product, CartItem, ProductVariant } from './types';
@@ -10,6 +10,10 @@ import { CurrencyProvider, useCurrency } from './CurrencyContext';
 import MobileBottomNav from './components/MobileBottomNav';
 import ToastContainer, { showToast } from './components/ToastContainer';
 import { useRouteSeo } from './seo';
+import { trackAddToCart } from './analytics/ga4';
+import { useRouteTracking } from './analytics/useRouteTracking';
+import CookieConsentBanner from './components/CookieConsentBanner';
+import { getProductLocalizedFields } from './i18n/productTranslations';
 
 const Navbar = lazy(() => import('./components/Navbar'));
 const Footer = lazy(() => import('./components/Footer'));
@@ -18,13 +22,13 @@ const Home = lazy(() => import('./pages/Home'));
 const Shop = lazy(() => import('./pages/Shop'));
 const ProductDetail = lazy(() => import('./pages/ProductDetail'));
 const Cart = lazy(() => import('./pages/Cart'));
-const CheckoutSimulation = lazy(() => import('./pages/CheckoutSimulation'));
 const OrderConfirmation = lazy(() => import('./pages/OrderConfirmation'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const Blog = lazy(() => import('./pages/Blog'));
 const BlogArticle = lazy(() => import('./pages/BlogArticle'));
 const Contact = lazy(() => import('./pages/Contact'));
+const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const FAQ = lazy(() => import('./pages/FAQ'));
 const SizeGuide = lazy(() => import('./pages/SizeGuide'));
 const TrackOrder = lazy(() => import('./pages/TrackOrder'));
@@ -38,6 +42,7 @@ export default function App() {
   const location = useLocation();
 
   useRouteSeo();
+  useRouteTracking();
 
   const { formatPrice } = useCurrency();
 
@@ -63,7 +68,7 @@ export default function App() {
     }
   });
 
-  const { t, dir } = useTranslation();
+  const { t, lang, dir } = useTranslation();
 
   const [isCartOpen, setIsCartOpen] = useState(false);
 
@@ -92,16 +97,17 @@ export default function App() {
   }, [wishlist]);
 
   useEffect(() => {
+    // Legacy /checkout links must never clear the cart or create a confirmation.
+    if (window.location.pathname === '/checkout') return;
     const urlParams = new URLSearchParams(window.location.search);
     const status = urlParams.get('status');
     const orderId = urlParams.get('orderId');
     if (status === 'success' || orderId) {
       setCart([]);
+      // Never forward legacy name/email/total query values into a new URL.
+      // Customer access is handled by the session-only access code instead.
       const params = new URLSearchParams();
       if (orderId) params.set('orderId', orderId);
-      if (urlParams.get('name')) params.set('name', urlParams.get('name')!);
-      if (urlParams.get('email')) params.set('email', urlParams.get('email')!);
-      if (urlParams.get('total')) params.set('total', urlParams.get('total')!);
       if (status) params.set('status', status);
       navigate(`/order-confirmation?${params.toString()}`, { replace: true });
     }
@@ -136,6 +142,23 @@ export default function App() {
     const maxStock = getMaxQuantity(product);
     const image = selectedVariant?.images?.[0] || product.images[0];
     const variantLabel = getVariantLabel(selectedVariant, t);
+
+    const existingCartItem = cart.find((item) => item.id === compositeId);
+    const trackedQuantity = existingCartItem
+      ? Math.max(0, Math.min(Math.floor(quantity), maxStock - existingCartItem.quantity))
+      : Math.max(0, Math.floor(quantity));
+
+    if (trackedQuantity > 0) {
+      trackAddToCart({
+        id: product.id,
+        name: getProductLocalizedFields(product, lang).name || product.name,
+        category: product.category,
+        price: product.price,
+        variantId: selectedVariant?.id,
+        variantLabel: variantLabel || undefined,
+        quantity: trackedQuantity,
+      });
+    }
 
     setCart((prev) => {
       const index = prev.findIndex((item) => item.id === compositeId);
@@ -245,7 +268,7 @@ export default function App() {
         navigate('/cart');
         break;
       case 'checkout':
-        navigate('/checkout');
+        navigate('/cart');
         break;
       case 'press':
         navigate('/press');
@@ -313,7 +336,7 @@ export default function App() {
           <Route path="/shop" element={<ShopWithParams products={allProducts} isLoading={loadingProducts} onAddToCartDirect={handleQuickAdd} onPageChange={handlePageChange} wishlist={wishlist} onToggleWishlist={handleToggleWishlist} />} />
           <Route path="/product/:slug" element={<ProductDetailWithParams allProducts={allProducts} onAddToCart={handleAddToCart} onPageChange={handlePageChange} wishlist={wishlist} onToggleWishlist={handleToggleWishlist} />} />
           <Route path="/cart" element={<Cart cart={cart} onUpdateQuantity={handleUpdateCartQuantity} onRemoveItem={handleRemoveCartItem} onPageChange={handlePageChange} onClearCart={handleClearCart} />} />
-          <Route path="/checkout" element={<CheckoutSimulation onClearCart={handleClearCart} onPageChange={handlePageChange} />} />
+          <Route path="/checkout" element={<Navigate to="/cart" replace />} />
           <Route path="/order-confirmation" element={<OrderConfirmation onPageChange={handlePageChange} />} />
           <Route path="/blog" element={<Blog onPageChange={handlePageChange} />} />
           <Route path="/blog/:slug" element={<BlogArticleWithParams onPageChange={handlePageChange} />} />
@@ -324,6 +347,7 @@ export default function App() {
           <Route path="/about" element={<About />} />
           <Route path="/press" element={<Press />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="/wishlist" element={<Wishlist wishlist={wishlist} allProducts={allProducts} onToggleWishlist={handleToggleWishlist} onPageChange={handlePageChange} onAddToCartDirect={handleQuickAdd} />} />
           <Route path="/admin" element={<AdminDashboard products={allProducts} isLoadingProducts={loadingProducts} onRefreshProducts={fetchProductsList} />} />
           <Route path="*" element={<NotFound onPageChange={handlePageChange} />} />
@@ -401,6 +425,7 @@ export default function App() {
         <Footer />
       </Suspense>
       <ToastContainer />
+      <CookieConsentBanner />
 
       <div className="mobile-floating-actions sm:contents">
       <a

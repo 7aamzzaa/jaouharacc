@@ -9,6 +9,13 @@
       "includeFiles": "dist/server.cjs"
     }
   },
+  "schedules": {
+    "telegram-order-notifications": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/telegram/process-outbox",
+      "requestMethod": "POST"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/:path*",

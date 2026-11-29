@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle, Loader2, MessageCircle } from 'lucide-react';
+import { Check, CheckCircle, Copy, Loader2, MessageCircle } from 'lucide-react';
 import { useTranslation } from '../i18n';
+import type { PublicOrder } from '../types';
+import { readOrderAccessCode } from '../utils/orderAccess';
 
 interface OrderConfirmationProps {
   onPageChange: (pageName: string, params?: any) => void;
@@ -10,11 +12,13 @@ export default function OrderConfirmation({ onPageChange }: OrderConfirmationPro
   const { t } = useTranslation();
   const urlParams = new URLSearchParams(window.location.search);
   const orderId = urlParams.get('orderId') || '';
-  const customerEmail = urlParams.get('email') || '';
+  // The access code is read from session storage, never from the URL.
+  const accessCode = readOrderAccessCode(orderId);
 
-  const [order, setOrder] = useState<any>(null);
+  const [order, setOrder] = useState<PublicOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
 
   const estimatedDelivery = t('orderConfirmation.estimatedDelivery');
 
@@ -25,15 +29,20 @@ export default function OrderConfirmation({ onPageChange }: OrderConfirmationPro
       setLoading(false);
       return;
     }
-    const params = new URLSearchParams();
-    if (customerEmail) params.set('email', customerEmail);
-    const qs = params.toString();
-    fetch(`/api/orders/${orderId}${qs ? `?${qs}` : ''}`)
+    if (!accessCode) {
+      setError(t('orderConfirmation.missingAccessCode'));
+      setLoading(false);
+      return;
+    }
+    fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
+      headers: { 'X-Order-Access-Token': accessCode },
+      cache: 'no-store'
+    })
       .then(res => {
         if (!res.ok) throw new Error(t('orderConfirmation.notFound'));
         return res.json();
       })
-      .then(data => {
+      .then((data: PublicOrder) => {
         setOrder(data);
         setLoading(false);
       })
@@ -41,7 +50,16 @@ export default function OrderConfirmation({ onPageChange }: OrderConfirmationPro
         setError(err.message);
         setLoading(false);
       });
-  }, [orderId]);
+  }, [orderId, accessCode]);
+
+  const copyAccessCode = async () => {
+    try {
+      await navigator.clipboard.writeText(accessCode);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -97,6 +115,30 @@ export default function OrderConfirmation({ onPageChange }: OrderConfirmationPro
           <span className="font-mono text-sm font-bold text-stone-900 tracking-wide">
             {order.id}
           </span>
+        </div>
+
+        {/* One-time access code */}
+        <div className="bg-champagne-50/50 border border-champagne-100 rounded-lg p-6 space-y-3">
+          <span className="text-[10px] uppercase tracking-widest text-stone-400 font-semibold block">
+            {t('orderConfirmation.accessCodeLabel')}
+          </span>
+          <div className="flex items-center justify-center gap-2">
+            <code className="font-mono text-xs sm:text-sm font-bold text-stone-900 break-all select-all">
+              {accessCode}
+            </code>
+            <button
+              type="button"
+              onClick={copyAccessCode}
+              className="inline-flex items-center gap-1 rounded-sm border border-champagne-200 bg-white px-3 py-2 text-[10px] uppercase tracking-widest text-stone-600 hover:border-champagne-400 hover:text-stone-900 transition-colors cursor-pointer"
+              aria-label={t('orderConfirmation.copyAccessCode')}
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              {copied ? t('orderConfirmation.copied') : t('orderConfirmation.copyAccessCode')}
+            </button>
+          </div>
+          <p className="text-[11px] leading-relaxed text-stone-500">
+            {t('orderConfirmation.accessCodeHelp')}
+          </p>
         </div>
 
         {/* Estimated Delivery */}
