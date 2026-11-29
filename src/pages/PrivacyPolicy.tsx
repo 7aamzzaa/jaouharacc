@@ -26,6 +26,7 @@ export default function PrivacyPolicy() {
   }, [t]);
 
   const sections = [
+    { icon: <ShieldCheck size={16} />, title: t('privacy.sections.controller.title'), body: t('privacy.sections.controller.body') },
     { icon: <ShieldCheck size={16} />, title: t('privacy.sections.scope.title'), body: t('privacy.sections.scope.body') },
     { icon: <Lock size={16} />, title: t('privacy.sections.orders.title'), body: t('privacy.sections.orders.body') },
     { icon: <Lock size={16} />, title: t('privacy.sections.telegramNotifications.title'), body: t('privacy.sections.telegramNotifications.body') },
@@ -38,6 +39,7 @@ export default function PrivacyPolicy() {
     { icon: <ShieldCheck size={16} />, title: t('privacy.sections.providers.title'), body: t('privacy.sections.providers.body') },
     { icon: <ShieldCheck size={16} />, title: t('privacy.sections.choices.title'), body: t('privacy.sections.choices.body') },
     { icon: <Mail size={16} />, title: t('privacy.sections.rights.title'), body: t('privacy.sections.rights.body') },
+    { icon: <ShieldCheck size={16} />, title: t('privacy.sections.law0908.title'), body: t('privacy.sections.law0908.body') },
     { icon: <ShieldCheck size={16} />, title: t('privacy.sections.children.title'), body: t('privacy.sections.children.body') },
     { icon: <ShieldCheck size={16} />, title: t('privacy.sections.changes.title'), body: t('privacy.sections.changes.body') },
   ];

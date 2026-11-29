@@ -1221,13 +1221,17 @@ noReviews: 'No reviews yet. Be the first to share your experience!',
       desc: `How CCJAOUHARA handles order, contact, newsletter, review, browser storage and optional analytics data, and how to make privacy requests.`,
     },
     title: `Privacy Policy`,
-    intro: `This policy describes how CCJAOUHARA, a jewelry brand based in Morocco, handles information through https://www.ccjaouhara.com. It covers the store, the contact form, newsletter, reviews, essential browser storage and optional Google Analytics. For privacy questions or requests, write to help.ccjaouhara@outlook.com.`,
+    intro: `This policy explains how CCJAOUHARA, personally operated by data controller HAMZA CHRIFI in Agadir, Morocco, handles information through https://www.ccjaouhara.com. CCJAOUHARA is not represented as a registered company. It covers the store, the contact form, newsletter, reviews, essential browser storage and optional Google Analytics. For privacy questions or requests, write to help.ccjaouhara@outlook.com.`,
     contactEmail: `help.ccjaouhara@outlook.com`,
     contactLink: `Email us about privacy`,
     sections: {
+      controller: {
+        title: `Data controller and contact`,
+        body: `CCJAOUHARA is a personally operated business based in Agadir, Morocco, and is not represented as a registered company. The data controller is HAMZA CHRIFI. For privacy questions or requests, write to help.ccjaouhara@outlook.com.`,
+      },
       scope: {
         title: `Scope of this policy`,
-        body: `CCJAOUHARA is a jewelry brand based in Morocco. This policy applies to https://www.ccjaouhara.com and the storefront, contact, newsletter and review features provided there. It does not describe a legal entity status. If you need privacy information or want to make a request, contact help.ccjaouhara@outlook.com.`,
+        body: `This policy applies to https://www.ccjaouhara.com and the storefront, contact, newsletter and review features provided there. It describes CCJAOUHARA's own handling of information and does not claim registered company status. If you need privacy information or want to make a request, contact help.ccjaouhara@outlook.com.`,
       },
       orders: {
         title: `Order information`,
@@ -1272,6 +1276,10 @@ noReviews: 'No reviews yet. Be the first to share your experience!',
       rights: {
         title: `Privacy requests`,
         body: `You may contact us to ask about information we hold, request a correction or deletion, ask us to stop a particular use, or withdraw analytics consent. Send your request to help.ccjaouhara@outlook.com. We may need to verify that the request relates to you. We will review requests and respond, but this policy does not promise a specific statutory outcome or timeframe.`,
+      },
+      law0908: {
+        title: `Moroccan Law 09-08 requirements`,
+        body: `This policy states the information currently available about CCJAOUHARA's data handling. The following Moroccan Law 09-08 items still require separate confirmation and are not asserted here: any CNDP registration or authorization status if applicable, legal bases for each processing purpose, retention periods, safeguards for international transfers where relevant, and the complaint procedure before the competent supervisory authority. Confirmed details will be added to this page.`,
       },
       children: {
         title: `Children`,

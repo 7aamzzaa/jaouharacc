@@ -210,10 +210,34 @@ try {
   const adminSource = fs.readFileSync(path.join(packageRoot, 'src/pages/AdminDashboard.tsx'), 'utf8');
   assert.ok(adminSource.includes('{o.order_notes && ('), 'order notes must remain available in the admin dashboard');
 
-  const privacyCopy: Array<{ locale: string; cod: string; access: string }> = [
-    { locale: 'en', cod: 'cash on delivery', access: 'access code' },
-    { locale: 'fr', cod: 'à la livraison', access: "code d'accès" },
-    { locale: 'ar', cod: 'الدفع عند الاستلام', access: 'رمز وصول' }
+  const privacyCopy: Array<{
+    locale: string;
+    cod: string;
+    access: string;
+    status: string;
+    law: string;
+  }> = [
+    {
+      locale: 'en',
+      cod: 'cash on delivery',
+      access: 'access code',
+      status: 'personally operated business',
+      law: 'Moroccan Law 09-08 requirements'
+    },
+    {
+      locale: 'fr',
+      cod: 'à la livraison',
+      access: "code d'accès",
+      status: 'exploitée personnellement',
+      law: 'Exigences restantes au titre de la loi 09-08'
+    },
+    {
+      locale: 'ar',
+      cod: 'الدفع عند الاستلام',
+      access: 'رمز وصول',
+      status: 'يديره شخصياً',
+      law: 'المتطلبات المتبقية بموجب القانون 09-08'
+    }
   ];
   for (const copy of privacyCopy) {
     const source = fs.readFileSync(path.join(packageRoot, `src/i18n/${copy.locale}.ts`), 'utf8');
@@ -222,6 +246,14 @@ try {
     const privacy = source.slice(privacyStart);
     assert.ok(!/Stripe|stripe/i.test(privacy), `${copy.locale} Privacy Policy must not mention Stripe`);
     assert.ok(!/card|carte|البطاقة/i.test(privacy), `${copy.locale} Privacy Policy must not describe card payments`);
+    assert.ok(!/ENNAAMAOUI/i.test(privacy), `${copy.locale} Privacy Policy must not use the wrong controller`);
+    assert.ok(!/\bMOHAMED\b/i.test(privacy), `${copy.locale} Privacy Policy must not use the wrong controller`);
+    assert.ok(privacy.includes('HAMZA CHRIFI'), `${copy.locale} Privacy Policy must name HAMZA CHRIFI`);
+    assert.ok(privacy.includes('help.ccjaouhara@outlook.com'), `${copy.locale} Privacy Policy must show contact email`);
+    assert.ok(privacy.includes(copy.status), `${copy.locale} Privacy Policy must describe personal operation`);
+    assert.ok(privacy.includes(copy.law), `${copy.locale} Privacy Policy must identify Law 09-08 requirements`);
+    assert.ok(/Telegram/i.test(privacy), `${copy.locale} Privacy Policy must describe Telegram notifications`);
+    assert.ok(privacy.includes('G-CDFRLYK1W3'), `${copy.locale} Privacy Policy must preserve GA4 disclosure`);
     assert.ok(
       privacy.toLowerCase().includes(copy.cod.toLowerCase()),
       `${copy.locale} Privacy Policy must describe COD-only checkout`
@@ -231,6 +263,9 @@ try {
       `${copy.locale} Privacy Policy must describe access-code lookup`
     );
   }
+  const privacyPageSource = fs.readFileSync(path.join(packageRoot, 'src/pages/PrivacyPolicy.tsx'), 'utf8');
+  assert.ok(privacyPageSource.includes("privacy.sections.controller.title"), 'controller section must be rendered');
+  assert.ok(privacyPageSource.includes("privacy.sections.law0908.title"), 'Law 09-08 section must be rendered');
 
   const serverSource = fs.readFileSync(path.join(packageRoot, 'server.ts'), 'utf8');
   assert.ok(serverSource.includes('let createdNewOrder = false;'), 'server must distinguish genuinely new orders');

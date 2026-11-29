@@ -1207,13 +1207,17 @@ noReviews: 'Aucun avis pour le moment. Soyez le premier à partager votre expér
       desc: `Comment CCJAOUHARA traite les données des commandes, messages, abonnements, avis, du stockage du navigateur et des analyses facultatives, et comment formuler une demande de confidentialité.`,
     },
     title: `Politique de confidentialité`,
-    intro: `Cette politique décrit comment CCJAOUHARA, une marque de bijoux basée au Maroc, traite les informations via https://www.ccjaouhara.com. Elle couvre la boutique, le formulaire de contact, la newsletter, les avis, le stockage essentiel du navigateur et Google Analytics facultatif. Pour toute question ou demande relative à la confidentialité, écrivez à help.ccjaouhara@outlook.com.`,
+    intro: `Cette politique explique comment CCJAOUHARA, activité exploitée personnellement par le responsable de traitement HAMZA CHRIFI à Agadir, au Maroc, traite les informations via https://www.ccjaouhara.com. CCJAOUHARA n'est pas présentée comme une société immatriculée. Elle couvre la boutique, le formulaire de contact, la newsletter, les avis, le stockage essentiel du navigateur et Google Analytics facultatif. Pour toute question ou demande relative à la confidentialité, écrivez à help.ccjaouhara@outlook.com.`,
     contactEmail: `help.ccjaouhara@outlook.com`,
     contactLink: `Nous écrire au sujet de la confidentialité`,
     sections: {
+      controller: {
+        title: `Responsable de traitement et contact`,
+        body: `CCJAOUHARA est une activité exploitée personnellement, basée à Agadir, au Maroc, et n'est pas présentée comme une société immatriculée. Le responsable de traitement est HAMZA CHRIFI. Pour toute question ou demande relative à la confidentialité, écrivez à help.ccjaouhara@outlook.com.`,
+      },
       scope: {
         title: `Champ d'application`,
-        body: `CCJAOUHARA est une marque de bijoux basée au Maroc. Cette politique s'applique à https://www.ccjaouhara.com ainsi qu'à la boutique, au formulaire de contact, à la newsletter et aux avis proposés sur ce site. Elle ne déclare aucun statut juridique d'entreprise. Pour toute information ou demande relative à la confidentialité, contactez help.ccjaouhara@outlook.com.`,
+        body: `Cette politique s'applique à https://www.ccjaouhara.com ainsi qu'à la boutique, au formulaire de contact, à la newsletter et aux avis proposés sur ce site. Elle décrit le traitement propre à CCJAOUHARA et ne revendique pas le statut de société immatriculée. Pour toute information ou demande relative à la confidentialité, contactez help.ccjaouhara@outlook.com.`,
       },
       orders: {
         title: `Informations de commande`,
@@ -1258,6 +1262,10 @@ noReviews: 'Aucun avis pour le moment. Soyez le premier à partager votre expér
       rights: {
         title: `Demandes de confidentialité`,
         body: `Vous pouvez nous contacter pour demander quelles informations nous détenons, corriger ou supprimer une information, demander l'arrêt d'un usage particulier ou retirer votre consentement aux analyses. Envoyez votre demande à help.ccjaouhara@outlook.com. Nous pourrions avoir besoin de vérifier que la demande vous concerne. Nous examinerons les demandes et y répondrons, mais cette politique ne promet aucun résultat ni délai légal spécifique.`,
+      },
+      law0908: {
+        title: `Exigences restantes au titre de la loi 09-08`,
+        body: `Cette politique expose les informations actuellement disponibles sur le traitement des données par CCJAOUHARA. Les points suivants de la loi marocaine 09-08 restent à confirmer séparément et ne sont pas affirmés ici : l'éventuel statut d'immatriculation ou d'autorisation auprès de la CNDP, les bases légales de chaque finalité, les durées de conservation, les garanties applicables aux transferts internationaux le cas échéant, ainsi que la procédure de plainte auprès de l'autorité de contrôle compétente. Les détails confirmés seront ajoutés à cette page.`,
       },
       children: {
         title: `Enfants`,
