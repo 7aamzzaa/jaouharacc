@@ -435,7 +435,7 @@ export default function App() {
       {!isMobileAdminShell && <div className="mobile-floating-actions sm:contents">
       <a
         id="floating-whatsapp-button"
-        href={`https://wa.me/212605091987?text=${encodeURIComponent(t('app.floating.whatsappText'))}`}
+        href={`https://wa.me/212627786973?text=${encodeURIComponent(t('app.floating.whatsappText'))}`}
         target="_blank"
         rel="noopener noreferrer"
         className={`order-2 rounded-full bg-[#25D366] text-white shadow-lg transition-all duration-300 cursor-pointer sm:fixed sm:bottom-6 sm:right-6 sm:z-50 sm:h-14 sm:w-14 sm:flex sm:items-center sm:justify-center sm:hover:scale-110 sm:active:scale-95 ${isCartOpen ? 'invisible' : ''}`}
