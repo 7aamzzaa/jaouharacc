@@ -534,7 +534,7 @@ export const ar: Record<string, any> = {
     sending: 'جارٍ الإرسال...',
     sendError: 'فشل إرسال الرسالة',
     genericError: 'حدث خطأ ما. يرجى المحاولة مرة أخرى.',
-    atelier: 'مشغلنا',
+    atelier: 'معلومات التواصل',
     address: 'العنوان',
     addressValue: 'المغرب',
     emailLabel: 'البريد الإلكتروني',

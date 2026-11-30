@@ -534,7 +534,7 @@ export const en: Record<string, any> = {
     sending: 'Sending...',
     sendError: 'Failed to send message',
     genericError: 'Something went wrong. Please try again.',
-    atelier: 'Our Atelier',
+    atelier: 'Contact Information',
     address: 'Address',
     addressValue: 'Morocco',
     emailLabel: 'Email',
