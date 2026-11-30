@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense, type FormEvent, type MouseEvent } from 'react';
-import { Minus, Plus, ShoppingBag, Heart, Scale, RefreshCw, ArrowLeft, ArrowRight, ExternalLink, Truck, CheckCircle } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, Heart, Scale, RefreshCw, ArrowLeft, ArrowRight, ExternalLink, CheckCircle } from 'lucide-react';
 import { Product, ProductVariant, PublicReview } from '../types';
 import ProductRating from '../components/ProductRating';
 import ProductCard from '../components/ProductCard';
@@ -446,11 +446,13 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
     return picked.slice(0, 3);
   }, [product, allProducts]);
 
-  // Recommendations: Other products in same category, up to 4, randomized
+  // Recommendations: Other products in same category, up to 4, randomized.
+  // Deduplicate by id so repeated catalog entries can never produce duplicate cards.
   const recommendations = useMemo(() => {
     if (!product) return [];
     const related = allProducts.filter(p => p.category === product.category && p.id !== product.id);
-    const shuffled = [...related];
+    const uniqueRelated = Array.from(new Map(related.map(p => [p.id, p])).values());
+    const shuffled = [...uniqueRelated];
     for (let i = shuffled.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
@@ -687,7 +689,7 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
   ) : null;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-20">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-20 pb-40 md:pb-0">
       
       {/* Editorial Backlink */}
       <button
@@ -698,7 +700,7 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
         {t('productDetail.back')}
       </button>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start pb-40 md:pb-0">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
         
         {/* Left Aspect: Image Gallery Frame */}
         <div className="lg:col-span-7 lg:space-y-4 max-lg:contents">
@@ -776,7 +778,7 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
           </div>
 
           {/* Complete The Look */}
-          <div className="border-t border-champagne-100 pt-6 space-y-4 max-lg:order-13">
+          <div className="border-t border-champagne-100 pt-6 space-y-4 max-lg:order-10">
             <h3 className="text-xs tracking-widest uppercase text-stone-800 font-semibold">
               {t('productDetail.sections.style.heading')}
             </h3>
@@ -838,73 +840,52 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
             )}
           </div>
 
-          {/* Recently Purchased */}
-          <div className="border-t border-champagne-100 pt-6 space-y-4 max-lg:order-14">
+          {/* Trust Badges */}
+          <div className="max-lg:order-8">
+            <Suspense fallback={<div className="border border-stone-200 rounded-lg p-4 h-[168px] animate-pulse bg-stone-50" />}>
+              <TrustBadges />
+            </Suspense>
+          </div>
+
+          {/* Our Promise */}
+          <div className="border-t border-champagne-100 pt-6 space-y-4 max-lg:order-9">
             <h3 className="text-xs tracking-widest uppercase text-stone-800 font-semibold">
-              {t('productDetail.sections.recently.heading')}
+              {t('productDetail.sections.promise.heading')}
             </h3>
             <p className="text-xs text-stone-500 font-sans">
-              {t('productDetail.sections.recently.subtitle')}
+              {t('productDetail.sections.promise.subtitle')}
             </p>
-            <div className="rounded-lg border border-stone-200 bg-[#FAF7F2]/40 p-6 space-y-4">
-              <div className="rounded-md bg-white border border-stone-100 p-4">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-full bg-champagne-100 flex items-center justify-center shrink-0">
-                      <span className="text-sm font-semibold text-champagne-700">{t('productDetail.sections.recently.saraInitial')}</span>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-sm text-stone-800">{t('productDetail.sections.recently.sara')}</p>
-                      <p className="text-xs text-stone-500">{t('productDetail.sections.recently.purchasedItem')}</p>
-                    </div>
-                  </div>
-                  <span className="text-xs text-stone-400 shrink-0">{t('productDetail.sections.recently.hoursAgo', { count: 2 })}</span>
+            <div className="rounded-lg border border-stone-200 bg-[#FAF7F2]/40 p-6 space-y-5">
+              <div className="flex items-start gap-4">
+                <CheckCircle size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.promise.materialsTitle')}</p>
+                  <p className="text-sm text-stone-500">{t('productDetail.sections.promise.materialsDesc')}</p>
                 </div>
               </div>
-              <div className="rounded-md bg-white border border-stone-100 p-4">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-full bg-champagne-100 flex items-center justify-center shrink-0">
-                      <span className="text-sm font-semibold text-champagne-700">{t('productDetail.sections.recently.aminaInitial')}</span>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-sm text-stone-800 truncate">{t('productDetail.sections.recently.amina')}</p>
-                      <p className="text-xs text-stone-500">{t('productDetail.sections.recently.purchasedItem')}</p>
-                    </div>
-                  </div>
-                  <span className="text-xs text-stone-400 shrink-0">{t('productDetail.sections.recently.today')}</span>
+              <div className="flex items-start gap-4">
+                <CheckCircle size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.promise.handTitle')}</p>
+                  <p className="text-sm text-stone-500">{t('productDetail.sections.promise.handDesc')}</p>
                 </div>
               </div>
-              <div className="rounded-md bg-white border border-stone-100 p-4">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-full bg-champagne-100 flex items-center justify-center shrink-0">
-                      <span className="text-sm font-semibold text-champagne-700">{t('productDetail.sections.recently.khadijaInitial')}</span>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-sm text-stone-800 truncate">{t('productDetail.sections.recently.khadija')}</p>
-                      <p className="text-xs text-stone-500">{t('productDetail.sections.recently.purchasedItem')}</p>
-                    </div>
-                  </div>
-                  <span className="text-xs text-stone-400 shrink-0">{t('productDetail.sections.recently.yesterday')}</span>
+              <div className="flex items-start gap-4">
+                <CheckCircle size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.promise.packagingTitle')}</p>
+                  <p className="text-sm text-stone-500">{t('productDetail.sections.promise.packagingDesc')}</p>
                 </div>
               </div>
-              <div className="rounded-md bg-white border border-stone-100 p-4">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-full bg-champagne-100 flex items-center justify-center shrink-0">
-                      <span className="text-sm font-semibold text-champagne-700">{t('productDetail.sections.recently.nadiaInitial')}</span>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-sm text-stone-800 truncate">{t('productDetail.sections.recently.nadia')}</p>
-                      <p className="text-xs text-stone-500">{t('productDetail.sections.recently.purchasedItem')}</p>
-                    </div>
-                  </div>
-                  <span className="text-xs text-stone-400 shrink-0">{t('productDetail.sections.recently.daysAgo', { count: 3 })}</span>
+              <div className="flex items-start gap-4">
+                <CheckCircle size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.promise.supportTitle')}</p>
+                  <p className="text-sm text-stone-500">{t('productDetail.sections.promise.supportDesc')}</p>
                 </div>
               </div>
-              <p className="text-xs text-stone-500 text-center leading-relaxed pt-2">
-                {t('productDetail.sections.recently.note')}
+              <p className="text-sm text-stone-500 leading-relaxed">
+                {t('productDetail.sections.promise.closing')}
               </p>
             </div>
           </div>
@@ -1387,158 +1368,6 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
             </p>
           </div>
 
-          {/* Trust Badges */}
-          <div className="max-lg:order-8">
-            <Suspense fallback={<div className="border border-stone-200 rounded-lg p-4 h-[168px] animate-pulse bg-stone-50" />}>
-              <TrustBadges />
-            </Suspense>
-          </div>
-
-          {/* Technical Spec List */}
-          <div className="border-t border-champagne-100 pt-6 space-y-4 max-lg:order-9">
-            <h3 className="text-xs tracking-widest uppercase text-stone-800 font-semibold">{t('productDetail.specs')}</h3>
-            <div className="grid grid-cols-2 gap-y-3 gap-x-6 text-xs font-sans">
-              <div className="flex justify-between border-b border-stone-50 pb-1.5">
-                <span className="text-stone-400">{t('productDetail.material')}</span>
-                <span className="text-stone-700 font-medium">{localizedProduct.material || t('productDetail.materialValue')}</span>
-              </div>
-              <div className="flex justify-between border-b border-stone-50 pb-1.5">
-                <span className="text-stone-400">{t('productDetail.finish')}</span>
-                <span className="text-stone-700 font-medium">{localizedProduct.color || t('productDetail.finishValue')}</span>
-              </div>
-              <div className="flex justify-between border-b border-stone-50 pb-1.5">
-                <span className="text-stone-400">{t('productDetail.collection')}</span>
-                <span className="text-stone-700 font-medium">{t('productDetail.collectionValue')}</span>
-              </div>
-              <div className="flex justify-between border-b border-stone-50 pb-1.5">
-                <span className="text-stone-400">{t('productDetail.style')}</span>
-                <span className="text-stone-700 font-medium">{t('productDetail.styleValue')}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Jewelry Care Guide */}
-          <div className="border-t border-champagne-100 pt-6 space-y-4 max-lg:order-10">
-            <h3 className="text-xs tracking-widest uppercase text-stone-800 font-semibold">
-              {t('productDetail.sections.care.heading')}
-            </h3>
-            <p className="text-xs text-stone-500 font-sans">
-              {t('productDetail.sections.care.subtitle')}
-            </p>
-            <div className="rounded-lg border border-stone-200 bg-[#FAF7F2]/40 p-6 space-y-5">
-              <div className="flex items-start gap-4">
-                <CheckCircle size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.care.storeTitle')}</p>
-                  <p className="text-sm text-stone-500">{t('productDetail.sections.care.storeDesc')}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-4">
-                <CheckCircle size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.care.chemTitle')}</p>
-                  <p className="text-sm text-stone-500">{t('productDetail.sections.care.chemDesc')}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-4">
-                <CheckCircle size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.care.cleanTitle')}</p>
-                  <p className="text-sm text-stone-500">{t('productDetail.sections.care.cleanDesc')}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-4">
-                <CheckCircle size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.care.waterTitle')}</p>
-                  <p className="text-sm text-stone-500">{t('productDetail.sections.care.waterDesc')}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Our Promise */}
-          <div className="border-t border-champagne-100 pt-6 space-y-4 max-lg:order-11">
-            <h3 className="text-xs tracking-widest uppercase text-stone-800 font-semibold">
-              {t('productDetail.sections.promise.heading')}
-            </h3>
-            <p className="text-xs text-stone-500 font-sans">
-              {t('productDetail.sections.promise.subtitle')}
-            </p>
-            <div className="rounded-lg border border-stone-200 bg-[#FAF7F2]/40 p-6 space-y-5">
-              <div className="flex items-start gap-4">
-                <CheckCircle size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.promise.materialsTitle')}</p>
-                  <p className="text-sm text-stone-500">{t('productDetail.sections.promise.materialsDesc')}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-4">
-                <CheckCircle size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.promise.handTitle')}</p>
-                  <p className="text-sm text-stone-500">{t('productDetail.sections.promise.handDesc')}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-4">
-                <CheckCircle size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.promise.packagingTitle')}</p>
-                  <p className="text-sm text-stone-500">{t('productDetail.sections.promise.packagingDesc')}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-4">
-                <CheckCircle size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.promise.supportTitle')}</p>
-                  <p className="text-sm text-stone-500">{t('productDetail.sections.promise.supportDesc')}</p>
-                </div>
-              </div>
-              <p className="text-sm text-stone-500 leading-relaxed">
-                {t('productDetail.sections.promise.closing')}
-              </p>
-            </div>
-          </div>
-
-          {/* Estimated Delivery */}
-          <div className="border-t border-champagne-100 pt-6 space-y-4 max-lg:order-12">
-            <h3 className="text-xs tracking-widest uppercase text-stone-800 font-semibold">
-              {t('productDetail.sections.delivery.heading')}
-            </h3>
-            <p className="text-xs text-stone-500 font-sans">
-              {t('productDetail.sections.delivery.subtitle')}
-            </p>
-            <div className="rounded-lg border border-stone-200 bg-white p-6 space-y-5">
-              <div className="flex items-start gap-4">
-                <Truck size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.delivery.casablancaTitle')}</p>
-                  <p className="text-sm text-stone-500">{t('productDetail.sections.delivery.casablancaDesc')}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-4">
-                <Truck size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.delivery.otherTitle')}</p>
-                  <p className="text-sm text-stone-500">{t('productDetail.sections.delivery.otherDesc')}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-4">
-                <Truck size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-semibold text-stone-900">{t('productDetail.sections.delivery.trackingTitle')}</p>
-                  <p className="text-sm text-stone-500">{t('productDetail.sections.delivery.trackingDesc')}</p>
-                </div>
-              </div>
-              <div className="rounded-md bg-champagne-50 border border-champagne-100 p-4">
-                <div className="flex items-center gap-3">
-                  <CheckCircle size={20} className="text-champagne-500 shrink-0" aria-hidden="true" />
-                  <p className="text-sm text-stone-600">{t('productDetail.sections.delivery.note')}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
         </div>
       </div>
 
@@ -1591,7 +1420,7 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
             <h2 className="font-serif text-2xl text-stone-950 mt-1 font-medium">{t('productDetail.youMayAlsoLike')}</h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-6">
             {recommendations.map((p) => (
               <ProductCard
                 key={p.id}

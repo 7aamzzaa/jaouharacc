@@ -303,7 +303,7 @@ export const fr: Record<string, any> = {
     collectionValue: 'Collection CCJaouhara',
     styleValue: '\u00c9l\u00e9gance Intemporelle',
     recommendations: 'Suggestions de style cur\u00e9es',
-    youMayAlsoLike: 'Vous pourriez aussi aimer',
+    youMayAlsoLike: 'Vous aimerez aussi',
     recentlyViewed: 'R\u00e9cemment consult\u00e9s',
     shareButton: '\u2197 Partager',
     shareTitle: 'Partager ce produit',
