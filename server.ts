@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import path from 'path';
 import Stripe from 'stripe';
 import {
@@ -1399,6 +1400,14 @@ async function start() {
       server: { middlewareMode: true },
       appType: 'spa',
     });
+    app.get('/admin', async (req, res, next) => {
+      try {
+        const template = await readFile(path.join(process.cwd(), 'admin.html'), 'utf8');
+        res.type('html').send(await vite.transformIndexHtml(req.originalUrl, template));
+      } catch (error) {
+        next(error);
+      }
+    });
     app.use(vite.middlewares);
     console.log('[Vite] Middleware injected. Direct browser compilation running.');
   } else {
@@ -1409,6 +1418,9 @@ async function start() {
         return res.status(404).json({ error: 'Not found' });
       }
       next();
+    });
+    app.get('/admin', (req, res) => {
+      res.sendFile(path.join(distPath, 'admin.html'));
     });
     app.use(express.static(distPath));
     app.get('*', (req, res) => {

@@ -14,6 +14,7 @@ import { trackAddToCart } from './analytics/ga4';
 import { useRouteTracking } from './analytics/useRouteTracking';
 import CookieConsentBanner from './components/CookieConsentBanner';
 import { getProductLocalizedFields } from './i18n/productTranslations';
+import { useAdminShellMode } from './hooks/useAdminShellMode';
 
 const Navbar = lazy(() => import('./components/Navbar'));
 const Footer = lazy(() => import('./components/Footer'));
@@ -23,7 +24,7 @@ const Shop = lazy(() => import('./pages/Shop'));
 const ProductDetail = lazy(() => import('./pages/ProductDetail'));
 const Cart = lazy(() => import('./pages/Cart'));
 const OrderConfirmation = lazy(() => import('./pages/OrderConfirmation'));
-const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const AdminDashboardEntry = lazy(() => import('./pages/AdminDashboardEntry'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const Blog = lazy(() => import('./pages/Blog'));
 const BlogArticle = lazy(() => import('./pages/BlogArticle'));
@@ -309,24 +310,27 @@ export default function App() {
   };
 
   const currentPage = getCurrentPage(location.pathname);
+  const isMobileAdminShell = useAdminShellMode(currentPage === 'admin');
 
   return (
-    <div className="flex flex-col min-h-screen bg-champagne-50/20 selection:bg-champagne-200">
+    <div className={isMobileAdminShell ? 'flex flex-col min-h-screen bg-[#1F1A17] selection:bg-[#C5A35C]/30' : 'flex flex-col min-h-screen bg-champagne-50/20 selection:bg-champagne-200'}>
 
-      <Marquee hideOnMobileHome={currentPage === 'home'} />
+      {!isMobileAdminShell && <Marquee hideOnMobileHome={currentPage === 'home'} />}
 
-      <Suspense fallback={<div className="sticky top-0 z-40 bg-white border-b border-champagne-100 shadow-xs h-20" />}>
-        <Navbar
-          currentPage={currentPage}
-          onPageChange={handlePageChange}
-          cart={cart}
-          wishlist={wishlist}
-          onOpenCart={() => setIsCartOpen(true)}
-          allProducts={allProducts}
-        />
-      </Suspense>
+      {!isMobileAdminShell && (
+        <Suspense fallback={<div className="sticky top-0 z-40 bg-white border-b border-champagne-100 shadow-xs h-20" />}>
+          <Navbar
+            currentPage={currentPage}
+            onPageChange={handlePageChange}
+            cart={cart}
+            wishlist={wishlist}
+            onOpenCart={() => setIsCartOpen(true)}
+            allProducts={allProducts}
+          />
+        </Suspense>
+      )}
 
-      <main className={`flex-1 ${currentPage === 'home' ? 'pt-0 sm:pt-12 md:pt-16 lg:pt-0 pb-12 md:pb-16' : 'py-12 md:py-16'}`}>
+      <main className={isMobileAdminShell ? 'flex-1' : `flex-1 ${currentPage === 'home' ? 'pt-0 sm:pt-12 md:pt-16 lg:pt-0 pb-12 md:pb-16' : 'py-12 md:py-16'}`}>
         <Suspense fallback={<div className="flex items-center justify-center py-32"><div className="w-6 h-6 border-2 border-champagne-500 border-t-transparent rounded-full animate-spin" /></div>}>
         <Routes>
           <Route path="/" element={<Home products={allProducts} isLoading={loadingProducts} onAddToCartDirect={handleQuickAdd} onPageChange={handlePageChange} wishlist={wishlist} onToggleWishlist={handleToggleWishlist} />} />
@@ -346,13 +350,13 @@ export default function App() {
           <Route path="/contact" element={<Contact />} />
           <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="/wishlist" element={<Wishlist wishlist={wishlist} allProducts={allProducts} onToggleWishlist={handleToggleWishlist} onPageChange={handlePageChange} onAddToCartDirect={handleQuickAdd} />} />
-          <Route path="/admin" element={<AdminDashboard products={allProducts} isLoadingProducts={loadingProducts} onRefreshProducts={fetchProductsList} />} />
+          <Route path="/admin" element={<AdminDashboardEntry products={allProducts} isLoadingProducts={loadingProducts} onRefreshProducts={fetchProductsList} />} />
           <Route path="*" element={<NotFound onPageChange={handlePageChange} />} />
         </Routes>
         </Suspense>
       </main>
 
-      {isCartOpen && (
+      {!isMobileAdminShell && isCartOpen && (
         <div className="fixed inset-0 z-50 overflow-hidden" aria-modal="true" role="dialog">
           <div onClick={() => setIsCartOpen(false)} className="absolute inset-0 bg-stone-900/40 backdrop-blur-xs transition-opacity duration-500 ease-in-out"></div>
           <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
@@ -412,19 +416,23 @@ export default function App() {
           </div>
         </div>
       )}
-<MobileBottomNav
-  currentPage={currentPage}
-  cartCount={cart.reduce((total, item) => total + item.quantity, 0)}
-  wishlistCount={wishlist.length}
-  onPageChange={handlePageChange}
-/>
-      <Suspense fallback={<div className="mt-24 border-t border-champagne-150 bg-stone-50 h-64" />}>
-        <Footer />
-      </Suspense>
-      <ToastContainer />
-      <CookieConsentBanner />
+      {!isMobileAdminShell && (
+        <MobileBottomNav
+          currentPage={currentPage}
+          cartCount={cart.reduce((total, item) => total + item.quantity, 0)}
+          wishlistCount={wishlist.length}
+          onPageChange={handlePageChange}
+        />
+      )}
+      {!isMobileAdminShell && (
+        <Suspense fallback={<div className="mt-24 border-t border-champagne-150 bg-stone-50 h-64" />}>
+          <Footer />
+        </Suspense>
+      )}
+      <ToastContainer placement={isMobileAdminShell ? 'admin-mobile' : 'default'} />
+      {!isMobileAdminShell && <CookieConsentBanner />}
 
-      <div className="mobile-floating-actions sm:contents">
+      {!isMobileAdminShell && <div className="mobile-floating-actions sm:contents">
       <a
         id="floating-whatsapp-button"
         href={`https://wa.me/212605091987?text=${encodeURIComponent(t('app.floating.whatsappText'))}`}
@@ -453,7 +461,7 @@ export default function App() {
         <Gem className="h-6 w-6 sm:h-4 sm:w-4" />
         <span className="hidden font-sans font-bold sm:inline">{t('app.floating.orderNow')}</span>
       </button>
-      </div>
+      </div>}
 
     </div>
   );
