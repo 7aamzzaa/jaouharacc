@@ -58,9 +58,28 @@ assert.match(productSource, /<ShoppingBag size=\{16\} className="text-white" \/>
 const sectionOrders = [...productSource.matchAll(/max-lg:order-(\d+)/g)].map(m => Number(m[1]));
 assert.deepEqual(
   [...new Set(sectionOrders)].sort((a, b) => a - b),
-  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
-  'mobile grid must expose the exact 14-step section sequence'
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  'mobile grid must expose the exact 10-step section sequence'
 );
+
+// --- Removed product sections ----------------------------------------------
+assert.ok(!productSource.includes('productDetail.specs'), 'technical specifications must be removed');
+assert.ok(!productSource.includes('productDetail.sections.care.'), 'jewelry care guide must be removed');
+assert.ok(!productSource.includes('productDetail.sections.delivery.'), 'estimated delivery must be removed');
+assert.ok(!productSource.includes('productDetail.sections.recently.'), 'recently purchased must be removed');
+assert.ok(productSource.includes('productDetail.sections.promise.heading'), 'Our Promise must remain');
+assert.ok(productSource.includes('productDetail.sections.style.heading'), 'Complete The Look must remain');
+
+// --- Product recommendations ------------------------------------------------
+assert.ok(
+  productSource.includes('grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-6'),
+  'recommendations must use a 2x2 mobile grid while keeping the desktop column layout'
+);
+assert.ok(
+  productSource.includes('grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6'),
+  'the recently viewed grid must remain unchanged'
+);
+assert.match(productSource, /uniqueRelated[\s\S]{0,220}shuffled\.slice\(0, 4\)/, 'recommendations must stay deduplicated and capped at four');
 assert.match(productSource, /data-testid="product-price-dh"[\s\S]{0,260}formatDhPrice\(product\.price\)/);
 assert.match(productSource, /productDetail\.checkout\.codReassurance/, 'availability block must include COD reassurance');
 assert.match(productSource, /data-testid="scroll-to-cod-form"[\s\S]{0,600}productDetail\.checkout\.scrollCta/);
@@ -126,7 +145,8 @@ assert.match(productSource, /onClick=\{handleStickySubmitClick\}/);
 assert.match(productSource, /validateCodFormForFeedback/, 'sticky CTA must validate before submitting');
 assert.match(productSource, /checkValidity\(\)/, 'native field validity must be respected');
 assert.match(productSource, /block: 'center'/, 'invalid field must be scrolled into view smoothly');
-assert.match(productSource, /items-start pb-40 md:pb-0/, 'sticky-bar runway must live outside the checkout card');
+assert.match(productSource, /space-y-20 pb-40 md:pb-0/, 'sticky-bar runway must live at the end of the product content');
+assert.ok(!/grid-cols-12[^"]*pb-40/.test(productSource), 'the product grid must not add blank space before the FAQ');
 assert.ok(!productSource.includes('h-56 md:hidden'), 'checkout card must not contain an empty spacer');
 assert.match(productSource, /hidden w-full min-h-\[60px\][\s\S]{0,320}md:flex/, 'inline CTA must be desktop-only on mobile');
 
