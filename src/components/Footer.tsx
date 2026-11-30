@@ -26,7 +26,7 @@ function WhatsAppIcon({ size = 16 }: { size?: number }) {
 }
 
 const PAYMENT_METHODS = [
-  'Visa', 'Mastercard', 'Cash on Delivery', 'Bank Transfer',
+  'Cash on Delivery',
 ];
 
 export default function Footer() {
