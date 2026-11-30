@@ -1,6 +1,6 @@
 import { useState, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Mail, Send, Check, ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
+import { MapPin, Mail, Send, Check, ArrowLeft, ArrowRight, Loader2, Instagram, MessageCircle } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import { showToast } from '../components/ToastContainer';
 
@@ -163,6 +163,48 @@ export default function Contact() {
                   <a href={`mailto:${t('contact.emailValue')}`} className="text-sm text-stone-800 font-sans hover:text-champagne-600 hover:underline">{t('contact.emailValue')}</a>
                 </div>
               </div>
+
+{/* WhatsApp */}
+<div className="flex items-start gap-4" dir={dir}>
+  <div className="w-10 h-10 bg-champagne-50 border border-champagne-100 rounded-lg flex items-center justify-center text-champagne-600 shrink-0">
+    <MessageCircle size={16} />
+  </div>
+  <div className="text-start min-w-0">
+    <p className="text-[10px] tracking-widest uppercase font-bold text-stone-500 font-sans">
+      WhatsApp
+    </p>
+    <a
+      href="https://wa.me/212627786973"
+      target="_blank"
+      rel="noopener noreferrer"
+      dir="ltr"
+      className="block text-sm text-stone-800 font-sans hover:text-champagne-600 hover:underline"
+    >
+      0627786973
+    </a>
+  </div>
+</div>
+
+{/* Instagram */}
+<div className="flex items-start gap-4" dir={dir}>
+  <div className="w-10 h-10 bg-champagne-50 border border-champagne-100 rounded-lg flex items-center justify-center text-champagne-600 shrink-0">
+    <Instagram size={16} />
+  </div>
+  <div className="text-start min-w-0">
+    <p className="text-[10px] tracking-widest uppercase font-bold text-stone-500 font-sans">
+      Instagram
+    </p>
+    <a
+      href="https://www.instagram.com/ccjaouhara/"
+      target="_blank"
+      rel="noopener noreferrer"
+      dir="ltr"
+      className="block text-sm text-stone-800 font-sans hover:text-champagne-600 hover:underline"
+    >
+      @ccjaouhara
+    </a>
+  </div>
+</div>
 
             </div>
           </div>

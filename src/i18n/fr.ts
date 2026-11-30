@@ -534,7 +534,7 @@ export const fr: Record<string, any> = {
     sending: 'Envoi en cours...',
     sendError: 'Échec de l\'envoi du message',
     genericError: 'Une erreur est survenue. Veuillez réessayer.',
-    atelier: 'Notre Atelier',
+    atelier: 'Informations de contact',
     address: 'Adresse',
     addressValue: 'Maroc',
     emailLabel: 'Email',
