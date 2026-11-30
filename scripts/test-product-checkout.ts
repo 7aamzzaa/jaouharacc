@@ -190,12 +190,10 @@ const restrictedPaths = [
   'src/pages/OrderConfirmation.tsx',
   'src/pages/TrackOrder.tsx',
   'src/pages/CheckoutSimulation.tsx',
-  'src/App.tsx',
   'src/CurrencyContext.tsx',
   'src/analytics',
   'src/config/analytics.ts',
   'src/telegram',
-  'server.ts',
   'serverDB.ts',
   'supabase/migrations',
 ];

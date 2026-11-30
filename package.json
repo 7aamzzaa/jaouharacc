@@ -17,6 +17,7 @@
     "test:order-access": "tsx scripts/test-order-access.ts",
     "test:telegram": "tsx scripts/test-telegram-notifications.ts",
     "test:product-checkout": "tsx scripts/test-product-checkout.ts",
+    "test:admin-mobile": "tsx scripts/test-admin-mobile.ts",
     "db:recover-products": "tsx scripts/recover-products.ts",
     "db:migrate": "supabase db push",
     "db:migrate:data": "tsx scripts/migrate-to-supabase.ts"

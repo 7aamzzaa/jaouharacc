@@ -15,7 +15,7 @@ export function showToast(message: string, isError: boolean = false) {
   );
 }
 
-export default function ToastContainer() {
+export default function ToastContainer({ placement = 'default' }: { placement?: 'default' | 'admin-mobile' }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   useEffect(() => {
@@ -50,7 +50,7 @@ export default function ToastContainer() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-3 max-w-sm w-full px-4 sm:px-0">
+    <div className={placement === 'admin-mobile' ? 'admin-mobile-toasts' : 'fixed bottom-6 right-6 z-50 flex flex-col gap-3 max-w-sm w-full px-4 sm:px-0'}>
       {toasts.map((toast) => (
         <div
           key={toast.id}
