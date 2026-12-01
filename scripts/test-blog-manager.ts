@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -70,7 +71,11 @@ const vercel = JSON.parse(read('vercel.json'));
 const rewriteSources = vercel.rewrites.map((r: any) => r.source);
 assert.ok(rewriteSources.includes('/sitemap.xml'), 'vercel must rewrite /sitemap.xml');
 assert.ok(rewriteSources.includes('/blog/:slug'), 'vercel must rewrite /blog/:slug');
-assert.ok(Array.isArray(vercel.functions?.['api/**/*.ts']?.includeFiles), 'vercel must includeFiles as array');
+const includeFiles = vercel.functions?.['api/**/*.ts']?.includeFiles;
+const includesServerBundle =
+  (typeof includeFiles === 'string' && includeFiles.includes('server.cjs')) ||
+  (Array.isArray(includeFiles) && includeFiles.some((entry: string) => entry.includes('server.cjs')));
+assert.ok(includesServerBundle, 'vercel must include dist/server.cjs in function files');
 
 // 7) package.json has test:blog
 const pkg = JSON.parse(read('package.json'));
@@ -96,5 +101,47 @@ assert.equal(changedProtected, '', `Protected files changed from origin/main:\n$
 const adminDash = read('src/pages/AdminDashboard.tsx');
 assert.ok(adminDash.includes("activeTab === 'blog'"), 'AdminDashboard must have blog tab');
 assert.ok(adminDash.includes('AdminBlogPanel'), 'AdminDashboard must render AdminBlogPanel');
+
+// 10) Server bundle must not require ESM-only packages at runtime
+assert.ok(
+  fs.existsSync(path.join(packageRoot, 'scripts/build-server.mjs')),
+  'scripts/build-server.mjs must exist',
+);
+assert.ok(
+  pkg.scripts.build.includes('scripts/build-server.mjs'),
+  'npm run build must use scripts/build-server.mjs',
+);
+
+const bundlePath = path.join(packageRoot, 'dist/server.cjs');
+assert.ok(fs.existsSync(bundlePath), 'dist/server.cjs not found. Run npm run build before npm run test:blog.');
+
+const bundle = fs.readFileSync(bundlePath, 'utf8');
+assert.equal(/require\(["']sanitize-html["']\)/.test(bundle), false, 'dist/server.cjs must not require sanitize-html externally');
+assert.equal(/require\(["']htmlparser2["']\)/.test(bundle), false, 'dist/server.cjs must not require htmlparser2 externally');
+
+let childOutput = '';
+try {
+  childOutput = execFileSync(
+    process.execPath,
+    ['--no-experimental-require-module', path.join(packageRoot, 'scripts/check-server-bundle.mjs')],
+    {
+      cwd: packageRoot,
+      env: {
+        ...process.env,
+        DOTENV_CONFIG_PATH: path.join(os.tmpdir(), 'ccjaouhara-blog-bundle-test.env'),
+        NODE_ENV: 'test',
+        NODE_OPTIONS: '',
+        VERCEL: '1',
+      },
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 30_000,
+    },
+  );
+} catch (error: any) {
+  const stderr = error?.stderr ? String(error.stderr) : '';
+  assert.fail(`dist/server.cjs failed without require(esm): ${stderr || error?.message || error}`);
+}
+assert.ok(childOutput.includes('server-bundle-runtime-ok'), 'dist/server.cjs must load and serve APIs with require(esm) disabled');
 
 console.log('Blog Manager regression tests passed.');
