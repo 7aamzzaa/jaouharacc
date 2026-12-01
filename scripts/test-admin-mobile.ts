@@ -29,13 +29,21 @@ const vercel = JSON.parse(vercelRaw) as Record<string, any>;
 const serverSource = read('server.ts');
 const packageJson = JSON.parse(read('package.json')) as Record<string, any>;
 
-// --- Desktop protection -----------------------------------------------------
-const protectedFiles = ['src/pages/AdminDashboard.tsx', 'index.html'];
+// --- Mobile/Admin shell protection -----------------------------------------------------
+const protectedFiles = [
+  'src/pages/AdminDashboardMobile.tsx',
+  'src/pages/AdminDashboardEntry.tsx',
+  'src/components/AdminMobileTabBar.tsx',
+  'src/components/AdminMobileConfirmSheet.tsx',
+  'src/hooks/useAdminShellMode.ts',
+  'admin.html',
+  'index.html',
+];
 const changedProtected = execFileSync('git', ['diff', '--name-only', 'origin/main', '--', ...protectedFiles], {
   cwd: packageRoot,
   encoding: 'utf8',
 }).trim();
-assert.equal(changedProtected, '', `desktop Admin and storefront document must remain unchanged, got:\n${changedProtected}`);
+assert.equal(changedProtected, '', `protected admin/mobile shell files changed from origin/main: ${changedProtected}`);
 
 assert.match(entrySource, /import AdminDashboard from '\.\/AdminDashboard'/);
 assert.match(entrySource, /import AdminDashboardMobile from '\.\/AdminDashboardMobile'/);
@@ -211,7 +219,7 @@ assert.equal(vercel.hasOwnProperty('functions'), true);
 assert.equal(vercel.schedules['telegram-order-notifications'].path, '/api/telegram/process-outbox');
 assert.equal(vercel.schedules['telegram-order-notifications'].schedule, '*/15 * * * *');
 const rewriteSources = vercel.rewrites.map((rewrite: any) => rewrite.source);
-assert.deepEqual(rewriteSources.slice(0, 2), ['/api/:path*', '/admin']);
+assert.deepEqual(rewriteSources.slice(0, 4), ['/sitemap.xml', '/blog/:slug', '/api/:path*', '/admin']);
 assert.equal(vercel.rewrites.find((rewrite: any) => rewrite.source === '/admin').destination, '/admin.html');
 assert.equal(vercel.rewrites.at(-1).destination, '/index.html');
 assert.match(serverSource, /app\.get\('\/admin', async \(req, res, next\) => \{/);

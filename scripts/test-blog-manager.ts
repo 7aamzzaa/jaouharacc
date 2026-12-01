@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+process.env.NODE_ENV = 'test';
+
+const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (relativePath: string) => fs.readFileSync(path.join(packageRoot, relativePath), 'utf8');
+
+console.log('Running Blog Manager regression tests...');
+
+// 1) Legacy blog files must not exist
+assert.equal(fs.existsSync(path.join(packageRoot, 'src/data/defaultBlogPosts.ts')), false, 'src/data/defaultBlogPosts.ts must be removed');
+assert.equal(fs.existsSync(path.join(packageRoot, 'src/i18n/blogTranslations.ts')), false, 'src/i18n/blogTranslations.ts must be removed');
+assert.equal(fs.existsSync(path.join(packageRoot, 'scripts/generate-sitemap.ts')), false, 'scripts/generate-sitemap.ts must be removed');
+assert.equal(fs.existsSync(path.join(packageRoot, 'public/sitemap.xml')), false, 'public/sitemap.xml must be removed');
+
+// 2) Migration has reserved slugs and tables
+const migration = read('supabase/migrations/20261201000000_blog_manager.sql');
+const reservedSlugs = [
+  '2026-jewelry-trends',
+  'sustainable-luxury-jewelry',
+  'how-to-layer-necklaces',
+  'mixing-metals-guide',
+  'jewelry-gift-guide',
+  'birthstone-jewelry-guide',
+  'clean-store-gold-jewelry',
+  'jewelry-care-mistakes',
+  'desk-to-dinner-jewelry',
+  'power-of-statement-earrings',
+  'sahara-collection-launch',
+  'behind-design-moroccan-heritage',
+  'top-trends-in-womens-accessories',
+];
+for (const slug of reservedSlugs) {
+  assert.ok(migration.includes(`'${slug}'`), `Migration must reserve slug: ${slug}`);
+}
+assert.ok(migration.includes('blog_posts'), 'Migration must create blog_posts');
+assert.ok(migration.includes('blog_post_translations'), 'Migration must create blog_post_translations');
+assert.ok(migration.includes('blog_reserved_slugs'), 'Migration must create blog_reserved_slugs');
+assert.ok(migration.includes('save_blog_post'), 'Migration must define save_blog_post RPC');
+
+// 3) serverBlog.ts has key validations
+const serverBlog = read('serverBlog.ts');
+assert.ok(serverBlog.includes('isRetiredBlogSlug'), 'serverBlog must check retired slugs');
+assert.ok(serverBlog.includes('published'), 'serverBlog must handle published status');
+assert.ok(serverBlog.includes('draft'), 'serverBlog must handle draft status');
+assert.ok(serverBlog.includes('getPublicBlogPostBySlug'), 'serverBlog must export getPublicBlogPostBySlug');
+
+// 4) serverBlogValidation.ts sanitizes
+const validation = read('serverBlogValidation.ts');
+assert.ok(validation.includes('sanitizeHtml'), 'Validation must use sanitize-html');
+assert.ok(validation.includes('sanitizeBlogContent'), 'Validation must sanitize blog content');
+
+// 5) server.ts has blog routes
+const serverSource = read('server.ts');
+assert.ok(serverSource.includes('/api/blog/posts'), 'server must expose public blog posts API');
+assert.ok(serverSource.includes('/api/blog/posts/:slug'), 'server must expose public blog post by slug API');
+assert.ok(serverSource.includes('/api/admin/blog/posts'), 'server must expose admin blog posts API');
+assert.ok(serverSource.includes('/api/admin/blog/upload'), 'server must expose admin blog upload API');
+assert.ok(serverSource.includes('/sitemap.xml'), 'server must handle sitemap.xml');
+assert.ok(serverSource.includes('getPublishedBlogSitemapEntries'), 'server must use published blog entries for sitemap');
+assert.ok(serverSource.includes("app.get('/api/blog-page'"), 'server must have blog page SEO route');
+assert.ok(serverSource.includes("app.get('/blog/:slug'"), 'server must handle blog slug routes');
+
+// 6) vercel.json rewrites
+const vercel = JSON.parse(read('vercel.json'));
+const rewriteSources = vercel.rewrites.map((r: any) => r.source);
+assert.ok(rewriteSources.includes('/sitemap.xml'), 'vercel must rewrite /sitemap.xml');
+assert.ok(rewriteSources.includes('/blog/:slug'), 'vercel must rewrite /blog/:slug');
+assert.ok(Array.isArray(vercel.functions?.['api/**/*.ts']?.includeFiles), 'vercel must includeFiles as array');
+
+// 7) package.json has test:blog
+const pkg = JSON.parse(read('package.json'));
+assert.ok(pkg.scripts['test:blog'], 'package.json must have test:blog script');
+
+// 8) Protected mobile files unchanged from origin/main
+const protectedFiles = [
+  'src/pages/AdminDashboardMobile.tsx',
+  'src/pages/AdminDashboardEntry.tsx',
+  'src/components/AdminMobileTabBar.tsx',
+  'src/components/AdminMobileConfirmSheet.tsx',
+  'src/hooks/useAdminShellMode.ts',
+  'admin.html',
+  'index.html',
+];
+const changedProtected = execFileSync('git', ['diff', '--name-only', 'origin/main', '--', ...protectedFiles], {
+  cwd: packageRoot,
+  encoding: 'utf8',
+}).trim();
+assert.equal(changedProtected, '', `Protected files changed from origin/main:\n${changedProtected}`);
+
+// 9) AdminDashboard has Blog tab
+const adminDash = read('src/pages/AdminDashboard.tsx');
+assert.ok(adminDash.includes("activeTab === 'blog'"), 'AdminDashboard must have blog tab');
+assert.ok(adminDash.includes('AdminBlogPanel'), 'AdminDashboard must render AdminBlogPanel');
+
+console.log('Blog Manager regression tests passed.');

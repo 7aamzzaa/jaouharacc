@@ -196,12 +196,15 @@ export const fr: Record<string, any> = {
     readMore: 'Lire la Suite',
     readArticle: 'Lire l\u2019Article',
     loadMore: 'Charger Plus d\u2019Articles',
+    featured: '\u00c0 la une',
+    loading: 'Chargement...',
+    noArticles: 'Aucun article pour le moment',
+    noArticlesDesc: 'De nouvelles histoires appara\u00eetront bient\u00f4t ici.',
     empty: {
       title: 'Aucun article ne correspond \u00e0 votre recherche.',
       desc: 'Essayez d\u2019ajuster vos filtres ou votre terme de recherche.',
       reset: 'R\u00e9initialiser tous les Filtres',
     },
-    categories: ['Tendances Bijoux', 'Conseils Mode', 'Id\u00e9es Cadeaux', 'Entretien des Bijoux', 'Style F\u00e9minin', 'Nouvelles Collections'],
   },
 
   blogArticle: {

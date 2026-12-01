@@ -6,7 +6,7 @@
   "devCommand": "npm run dev",
   "functions": {
     "api/**/*.ts": {
-      "includeFiles": "dist/server.cjs"
+      "includeFiles": ["dist/server.cjs", "dist/index.html"]
     }
   },
   "schedules": {
@@ -17,6 +17,14 @@
     }
   },
   "rewrites": [
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/blog/:slug",
+      "destination": "/api/blog-page?slug=:slug"
+    },
     {
       "source": "/api/:path*",
       "destination": "/api/[...path]"

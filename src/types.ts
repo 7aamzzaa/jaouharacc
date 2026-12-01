@@ -101,17 +101,71 @@ export interface PublicOrder {
   total: number;
 }
 
-export interface BlogPost {
-  id: string;
+export type BlogLocale = 'en' | 'fr' | 'ar';
+export type BlogStatus = 'draft' | 'published';
+
+export interface BlogTranslation {
+  locale: BlogLocale;
   title: string;
-  slug: string;
   excerpt: string;
-  content: string;
-  image: string;
-  category: string;
-  author: string;
-  date: string;
+  contentHtml: string;
+  categoryLabel: string;
   tags: string[];
+  seoTitle: string;
+  metaDescription: string;
+  coverAlt: string;
+}
+
+export interface PublicBlogPost {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  categoryKey: string;
+  categoryLabel: string;
+  coverImageUrl: string;
+  coverImageAlt: string;
+  author: string;
+  publishedAt: string;
+  updatedAt: string;
+  tags: string[];
+  availableLocales: BlogLocale[];
+}
+
+export interface PublicBlogArticle extends PublicBlogPost {
+  contentHtml: string;
+}
+
+export interface BlogAdminPost {
+  id: string;
+  slug: string;
+  status: BlogStatus;
+  categoryKey: string;
+  coverImageUrl: string;
+  coverImagePath: string;
+  author: string;
+  version: number;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  translations: Record<BlogLocale, BlogTranslation>;
+}
+
+export interface BlogKpis {
+  total: number;
+  published: number;
+  drafts: number;
+}
+
+export interface BlogCategoryOption {
+  key: string;
+  label: string;
+}
+
+export interface BlogAdminListResponse {
+  posts: BlogAdminPost[];
+  kpis: BlogKpis;
+  categories: BlogCategoryOption[];
 }
 
 export interface ContactMessage {
