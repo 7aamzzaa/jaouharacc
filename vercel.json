@@ -5,10 +5,10 @@
   "outputDirectory": "dist",
   "devCommand": "npm run dev",
   "functions": {
-    "api/**/*.ts": {
-      "includeFiles": ["dist/server.cjs", "dist/index.html"]
-    }
-  },
+  "api/**/*.ts": {
+    "includeFiles": "dist/{server.cjs,index.html}"
+  }
+},
   "schedules": {
     "telegram-order-notifications": {
       "schedule": "*/15 * * * *",
