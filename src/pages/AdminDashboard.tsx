@@ -6,7 +6,6 @@ import {
   Layers, Hammer, Archive, Sparkles, RefreshCw, X, Loader2, LogOut, Lock, Upload, Mail, Check, AlertTriangle, Star, Menu, Package, MessageSquare, KeyRound, Copy
 } from 'lucide-react';
 import { Product, Order, ContactMessage, Subscriber, Review } from '../types';
-import AdminBlogPanel from '../components/admin/blog/AdminBlogPanel';
 import { isAvailabilityToConfirm } from '../data/productOptions';
 import { getVariantLabelFromFields } from '../i18n/variantLabels';
 import { showToast } from '../components/ToastContainer';
@@ -41,7 +40,7 @@ export default function AdminDashboard({
   const [passcode, setPasscode] = useState('');
   const [loginError, setLoginError] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'products' | 'orders' | 'messages' | 'subscribers' | 'reviews' | 'blog'>('products');
+  const [activeTab, setActiveTab] = useState<'products' | 'orders' | 'messages' | 'subscribers' | 'reviews'>('products');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [messagesSearch, setMessagesSearch] = useState('');
   const [orderSearch, setOrderSearch] = useState('');
@@ -867,17 +866,6 @@ export default function AdminDashboard({
           >
             <Star size={15} />
             <span className="flex-1">{t('admin.tabs.reviews', { count: reviews.length })}</span>
-          </button>
-          <button
-            onClick={() => { setActiveTab('blog'); setSidebarOpen(false); }}
-            className={`cursor-pointer w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-xs font-semibold transition-colors text-start ${
-              activeTab === 'blog'
-                ? 'bg-champagne-50 text-champagne-600 border border-champagne-150'
-                : 'text-stone-600 hover:bg-stone-50 hover:text-stone-900 border border-transparent'
-            }`}
-          >
-            <Database size={15} />
-            <span className="flex-1">{t('admin.tabs.blog', { count: 0 })}</span>
           </button>
         </nav>
       </aside>
@@ -2052,8 +2040,6 @@ export default function AdminDashboard({
             })()
           )}
         </section>
-      ) : activeTab === 'blog' ? (
-        <AdminBlogPanel onSessionExpired={handleLogoutClick} />
       ) : (
         /* TAB 4 CONTENT: NEWSLETTER SUBSCRIBERS TABLE */
         <section className="bg-white border border-champagne-105 rounded-lg overflow-hidden">

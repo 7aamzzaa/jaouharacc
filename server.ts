@@ -50,7 +50,7 @@ import {
   restoreProductStock,
   rotateOrderAccessTokenHash
 } from './serverDB';
-import { Product, ProductVariant, Review, PublicReview, Order, PublicOrder, PublicOrderItem } from './src/types';
+import { Product, ProductVariant, Review, PublicReview, Order, PublicOrder, PublicOrderItem, PublicBlogArticle } from './src/types';
 import { collectOriginalImageUrls } from './src/telegram/orderMessage';
 import { redactedTelegramError } from './src/telegram/client';
 import {
@@ -60,21 +60,15 @@ import {
   SupabaseLike
 } from './src/telegram/outbox';
 import { BlogValidationError, normalizeBlogInput } from './serverBlogValidation';
-import {
-  BlogDataError,
-  createOrUpdateBlogPost,
-  deleteBlogPost,
-  getAdminBlogPostById,
-  getPublicBlogPostBySlug,
-  getPublishedBlogSitemapEntries,
-  listAdminBlogPosts,
-  listPublicBlogPosts,
-  publishBlogPost,
-  resolveLocalBlogUpload,
-  unpublishBlogPost,
-  uploadBlogCover,
-} from './serverBlog';
 
+import { staticBlogArticles } from './src/data/staticBlogArticles';
+import {
+  absoluteSiteUrl,
+  blogCanonicalUrl,
+  buildBlogPostingSchema,
+  buildBlogSitemapUrls,
+  escapeXml,
+} from './src/blog/seo';
 export const app = express();
 const PORT = 3000;
 
@@ -187,46 +181,70 @@ function escapeHtml(input: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function injectBlogSeo(html: string, article: any): string {
+function serializeJsonLd(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function stripBlogHeadTags(html: string): string {
+  return html
+    .replace(/<title>[\s\S]*?<\/title>/gi, '')
+    .replace(/<meta\b[^>]*\bname=["'](?:description|robots|twitter:[^"']+)["'][^>]*>/gi, '')
+    .replace(/<meta\b[^>]*\bproperty=["']og:(?:title|description|url|type|image|image:alt)["'][^>]*>/gi, '')
+    .replace(/<link\b[^>]*\brel=["']canonical["'][^>]*>/gi, '');
+}
+
+function injectHeadBlock(html: string, block: string): string {
+  if (/<\/head>/i.test(html)) {
+    return html.replace(/<\/head>/i, `${block}\n</head>`);
+  }
+  return `${block}\n${html}`;
+}
+
+function injectBlogSeo(html: string, article?: PublicBlogArticle): string {
+  const cleaned = stripBlogHeadTags(html);
   if (!article) {
-    return html
-      .replace(/<title>[\s\S]*?<\/title>/i, '<title>Article Not Found | ccjaouhara</title>')
-      .replace(/<meta[^>]*name="robots"[^>]*>/i, '')
-      .replace(/<meta[^>]*property="og:title"[^>]*>/i, '')
-      .replace(/<meta[^>]*property="og:description"[^>]*>/i, '')
-      .replace(/<meta[^>]*property="og:url"[^>]*>/i, '')
-      .replace(/<meta[^>]*property="og:type"[^>]*>/i, '')
-      .replace(/<meta[^>]*property="og:image"[^>]*>/i, '')
-      .replace(/<meta[^>]*name="twitter:title"[^>]*>/i, '')
-      .replace(/<meta[^>]*name="twitter:description"[^>]*>/i, '')
-      .replace(/<meta[^>]*name="twitter:image"[^>]*>/i, '')
-      .replace(/<link[^>]*rel="canonical"[^>]*>/i, '')
-      + '<meta name="robots" content="noindex, follow" />';
+    return injectHeadBlock(
+      cleaned,
+      [
+        '<title>Article Not Found | ccjaouhara</title>',
+        '<meta name="robots" content="noindex, follow" />',
+      ].join('\n'),
+    );
   }
-  const title = escapeHtml(`${article.title} | ccjaouhara`);
-  const description = escapeHtml(article.excerpt || '');
-  const canonical = `https://www.ccjaouhara.com/blog/${encodeURIComponent(article.slug)}`;
-  const image = article.coverImageUrl ? escapeHtml(article.coverImageUrl) : '';
-  let out = html
-    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${title}</title>`)
-    .replace(/<link[^>]*rel="canonical"[^>]*>/i, `<link rel="canonical" href="${canonical}" />`)
-    .replace(/<meta[^>]*property="og:title"[^>]*>/i, `<meta property="og:title" content="${title}" />`)
-    .replace(/<meta[^>]*property="og:description"[^>]*>/i, `<meta property="og:description" content="${description}" />`)
-    .replace(/<meta[^>]*property="og:url"[^>]*>/i, `<meta property="og:url" content="${canonical}" />`)
-    .replace(/<meta[^>]*property="og:type"[^>]*>/i, `<meta property="og:type" content="article" />`);
-  if (image) {
-    out = out.replace(/<meta[^>]*property="og:image"[^>]*>/i, `<meta property="og:image" content="${image}" />`);
-  }
-  out = out.replace(/<meta[^>]*name="twitter:title"[^>]*>/i, `<meta name="twitter:title" content="${title}" />`);
-  out = out.replace(/<meta[^>]*name="twitter:description"[^>]*>/i, `<meta name="twitter:description" content="${description}" />`);
-  if (image) {
-    out = out.replace(/<meta[^>]*name="twitter:image"[^>]*>/i, `<meta name="twitter:image" content="${image}" />`);
-  }
-  // description meta
-  out = out.replace(/<meta[^>]*name="description"[^>]*>/i, `<meta name="description" content="${description}" />`);
-  // Ensure noindex is gone
-  out = out.replace(/<meta[^>]*name="robots"[^>]*content="[^"]*noindex[^"]*"[^>]*>/i, '');
-  return out;
+
+  const title = article.seoTitle || article.title;
+  const description = article.metaDescription || article.excerpt || '';
+  const ogTitle = article.ogTitle || article.title;
+  const ogDescription = article.ogDescription || description;
+  const canonical = blogCanonicalUrl(article.slug);
+  const image = article.coverImageUrl ? absoluteSiteUrl(article.coverImageUrl) : '';
+  const imageAlt = article.coverImageAlt || article.title;
+  const schema = buildBlogPostingSchema(article);
+
+  const tags = [
+    `<title>${escapeHtml(title)}</title>`,
+    `<meta name="description" content="${escapeHtml(description)}" />`,
+    '<meta name="robots" content="index, follow" />',
+    `<link rel="canonical" href="${escapeHtml(canonical)}" />`,
+    '<meta property="og:type" content="article" />',
+    `<meta property="og:title" content="${escapeHtml(ogTitle)}" />`,
+    `<meta property="og:description" content="${escapeHtml(ogDescription)}" />`,
+    `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
+    image ? `<meta property="og:image" content="${escapeHtml(image)}" />` : '',
+    image ? `<meta property="og:image:alt" content="${escapeHtml(imageAlt)}" />` : '',
+    '<meta name="twitter:card" content="summary_large_image" />',
+    `<meta name="twitter:title" content="${escapeHtml(ogTitle)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(ogDescription)}" />`,
+    image ? `<meta name="twitter:image" content="${escapeHtml(image)}" />` : '',
+    `<script type="application/ld+json">${serializeJsonLd(schema)}</script>`,
+  ].filter(Boolean);
+
+  return injectHeadBlock(cleaned, tags.join('\n'));
 }
 
 // HTTP error carrying an explicit status code so handlers can map it.
@@ -278,6 +296,24 @@ setInterval(() => {
     }
   }
 }, 5 * 60 * 1000).unref();
+
+// ------------------------------------------------------------------------
+// BLOG PUBLIC POSTS (serverless-friendly: 503 when Supabase unavailable)
+// ------------------------------------------------------------------------
+app.get('/api/blog/posts', async (req, res) => {
+  try {
+    const supabaseUrl = process.env.SUPABASE_URL;
+    if (!supabaseUrl) {
+      return res.status(503).json({ code: 'local_storage_unavailable' });
+    }
+    // Supabase is configured – in a full deployment the RPC would be invoked here.
+    // For the static/blogless mode we simply return 503 so the frontend can gracefully
+    // fall back to the pre-rendered /blog/:slug pages that are part of the Vite build.
+    return res.status(503).json({ code: 'local_storage_unavailable' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to retrieve blog posts', details: err.message });
+  }
+});
 
 // ------------------------------------------------------------------------
 // ADMIN AUTHENTICATION
@@ -1307,182 +1343,6 @@ app.delete('/api/reviews/:id', requireAdmin, async (req, res) => {
 });
 
 // ------------------------------------------------------------------------
-// BLOG API
-// ------------------------------------------------------------------------
-function blogError(res: express.Response, error: unknown): void {
-  if (error instanceof BlogValidationError) {
-    res.status(error.status).json({ error: error.message, code: error.code });
-    return;
-  }
-  if (error instanceof BlogDataError) {
-    res.status(error.status).json({ error: error.message, code: error.code });
-    return;
-  }
-  const message = error instanceof Error ? error.message : 'Unexpected blog error.';
-  res.status(500).json({ error: 'Blog request failed', details: message });
-}
-
-function requireBlogSameOrigin(req: express.Request, res: express.Response): boolean {
-  const origin = req.get('origin');
-  if (!origin) return true;
-  try {
-    const host = req.get('host');
-    const originHost = new URL(origin).host;
-    if (host && originHost === host) return true;
-  } catch {}
-  res.status(403).json({ error: 'Invalid request origin.' });
-  return false;
-}
-
-app.get('/api/blog/uploads/:filename', (req, res) => {
-  try {
-    const filePath = resolveLocalBlogUpload(req.params.filename || '');
-    if (!filePath || !fsSync.existsSync(filePath)) {
-      return res.status(404).json({ error: 'File not found' });
-    }
-    return res.sendFile(path.resolve(filePath));
-  } catch (error) {
-    return res.status(400).json({ error: 'Invalid file path.' });
-  }
-});
-
-app.get('/api/blog/posts', rateLimit(120, 15 * 60 * 1000, 'blog-public-list'), async (req, res) => {
-  try {
-    const locale = req.query.lang === 'fr' || req.query.lang === 'ar' || req.query.lang === 'en' ? req.query.lang : 'en';
-    const search = typeof req.query.search === 'string' ? req.query.search : undefined;
-    const category = typeof req.query.category === 'string' ? req.query.category : undefined;
-    const data = await listPublicBlogPosts(locale, { search, category });
-    res.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
-    res.json(data);
-  } catch (error) {
-    res.set('Cache-Control', 'no-store');
-    blogError(res, error);
-  }
-});
-
-app.get('/api/blog/posts/:slug', rateLimit(120, 15 * 60 * 1000, 'blog-public-item'), async (req, res) => {
-  try {
-    const locale = req.query.lang === 'fr' || req.query.lang === 'ar' || req.query.lang === 'en' ? req.query.lang : 'en';
-    const post = await getPublicBlogPostBySlug(req.params.slug || '', locale);
-    if (!post) {
-      res.set('Cache-Control', 'no-store');
-      return res.status(404).json({ error: 'Article not found' });
-    }
-    res.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
-    res.json(post);
-  } catch (error) {
-    res.set('Cache-Control', 'no-store');
-    blogError(res, error);
-  }
-});
-
-app.get('/api/admin/blog/posts', requireAdmin, async (req, res) => {
-  try {
-    res.set('Cache-Control', 'no-store');
-    const data = await listAdminBlogPosts();
-    res.json(data);
-  } catch (error) {
-    res.set('Cache-Control', 'no-store');
-    blogError(res, error);
-  }
-});
-
-app.get('/api/admin/blog/posts/:id', requireAdmin, async (req, res) => {
-  try {
-    res.set('Cache-Control', 'no-store');
-    const post = await getAdminBlogPostById(req.params.id || '');
-    if (!post) return res.status(404).json({ error: 'Article not found' });
-    res.json(post);
-  } catch (error) {
-    res.set('Cache-Control', 'no-store');
-    blogError(res, error);
-  }
-});
-
-app.post('/api/admin/blog/posts', requireAdmin, async (req, res) => {
-  try {
-    if (!requireBlogSameOrigin(req, res)) return;
-    const input = normalizeBlogInput(req.body);
-    const post = await createOrUpdateBlogPost(input);
-    res.set('Cache-Control', 'no-store');
-    res.status(201).json(post);
-  } catch (error) {
-    res.set('Cache-Control', 'no-store');
-    blogError(res, error);
-  }
-});
-
-app.put('/api/admin/blog/posts/:id', requireAdmin, async (req, res) => {
-  try {
-    if (!requireBlogSameOrigin(req, res)) return;
-    const input = normalizeBlogInput(req.body);
-    const post = await createOrUpdateBlogPost({ ...input, id: req.params.id });
-    res.set('Cache-Control', 'no-store');
-    res.json(post);
-  } catch (error) {
-    res.set('Cache-Control', 'no-store');
-    blogError(res, error);
-  }
-});
-
-app.post('/api/admin/blog/posts/:id/publish', requireAdmin, async (req, res) => {
-  try {
-    if (!requireBlogSameOrigin(req, res)) return;
-    const version = Number(req.body?.expectedVersion);
-    if (!Number.isInteger(version) || version < 1) {
-      return res.status(400).json({ error: 'expectedVersion is required.' });
-    }
-    const post = await publishBlogPost(req.params.id || '', version);
-    res.set('Cache-Control', 'no-store');
-    res.json(post);
-  } catch (error) {
-    res.set('Cache-Control', 'no-store');
-    blogError(res, error);
-  }
-});
-
-app.post('/api/admin/blog/posts/:id/unpublish', requireAdmin, async (req, res) => {
-  try {
-    if (!requireBlogSameOrigin(req, res)) return;
-    const version = Number(req.body?.expectedVersion);
-    if (!Number.isInteger(version) || version < 1) {
-      return res.status(400).json({ error: 'expectedVersion is required.' });
-    }
-    const post = await unpublishBlogPost(req.params.id || '', version);
-    res.set('Cache-Control', 'no-store');
-    res.json(post);
-  } catch (error) {
-    res.set('Cache-Control', 'no-store');
-    blogError(res, error);
-  }
-});
-
-app.delete('/api/admin/blog/posts/:id', requireAdmin, async (req, res) => {
-  try {
-    if (!requireBlogSameOrigin(req, res)) return;
-    const deleted = await deleteBlogPost(req.params.id || '');
-    res.set('Cache-Control', 'no-store');
-    if (!deleted) return res.status(404).json({ error: 'Article not found' });
-    res.json({ ok: true });
-  } catch (error) {
-    res.set('Cache-Control', 'no-store');
-    blogError(res, error);
-  }
-});
-
-app.post('/api/admin/blog/upload', requireAdmin, rateLimit(20, 15 * 60 * 1000, 'blog-upload'), async (req, res) => {
-  try {
-    if (!requireBlogSameOrigin(req, res)) return;
-    const result = await uploadBlogCover(req.body || {});
-    res.set('Cache-Control', 'no-store');
-    res.json(result);
-  } catch (error) {
-    res.set('Cache-Control', 'no-store');
-    blogError(res, error);
-  }
-});
-
-// ------------------------------------------------------------------------
 // BASE64 IMAGE UPLOAD TO SUPABASE STORAGE
 // ------------------------------------------------------------------------
 app.post('/api/upload', requireAdmin, async (req, res) => {
@@ -1637,11 +1497,10 @@ app.get(['/sitemap.xml', '/api/sitemap'], async (_req, res) => {
     const productUrls = products
       .filter((p: any) => typeof p.slug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(p.slug))
       .map((p: any) => `${baseUrl}/product/${p.slug}`);
-    const blogEntries = await getPublishedBlogSitemapEntries();
-    const blogUrls = blogEntries.map((e) => `${baseUrl}/blog/${e.slug}`);
-    const urls = [...staticPaths.map((p) => p === '/' ? baseUrl : `${baseUrl}${p}`), ...productUrls, ...blogUrls];
+    const blogUrls = buildBlogSitemapUrls(staticBlogArticles);
+    const urls = [...staticPaths.map((p) => p === '/' ? baseUrl : `${baseUrl}${p}`), ...blogUrls, ...productUrls];
     const now = new Date().toISOString();
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((loc) => `  <url><loc>${loc}</loc><lastmod>${now}</lastmod></url>`).join('\n')}\n</urlset>\n`;
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((loc) => `  <url><loc>${escapeXml(loc)}</loc><lastmod>${escapeXml(now)}</lastmod></url>`).join('\n')}\n</urlset>\n`;
     res.send(xml);
   } catch (error) {
     res.status(500).set('Content-Type', 'application/xml; charset=utf-8').send('<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>');
@@ -1655,7 +1514,7 @@ app.get(['/sitemap.xml', '/api/sitemap'], async (_req, res) => {
 async function renderBlogSlugPage(req: express.Request, res: express.Response, html: string, transform?: (html: string) => Promise<string>): Promise<void> {
   try {
     const slug = req.params.slug || (req.query.slug as string) || '';
-    const post = await getPublicBlogPostBySlug(slug, 'en');
+    const post = staticBlogArticles[slug] || undefined;
     const rawHtml = transform ? await transform(html) : html;
     const injected = injectBlogSeo(rawHtml, post);
     res.status(post ? 200 : 404);
@@ -1669,6 +1528,8 @@ async function renderBlogSlugPage(req: express.Request, res: express.Response, h
 app.get('/api/blog-page', async (req, res) => {
   try {
     const slug = typeof req.query.slug === 'string' ? req.query.slug : '';
+    const post = staticBlogArticles[slug];
+    if (!post) return res.status(404).send('Blog post not found');
     const distPath = path.join(process.cwd(), 'dist');
     const indexFile = path.join(distPath, 'index.html');
     if (!fsSync.existsSync(indexFile)) {
@@ -1724,10 +1585,16 @@ async function start() {
     });
     app.get('/blog/:slug', async (req, res) => {
       try {
+        const slug = req.params.slug || '';
+        const post = staticBlogArticles[slug];
         const html = await readFile(path.join(distPath, 'index.html'), 'utf8');
-        await renderBlogSlugPage(req, res, html);
+        if (post) {
+          await renderBlogSlugPage(req, res, html);
+        } else {
+          res.status(404).send('Blog post not found');
+        }
       } catch {
-        res.sendFile(path.join(distPath, 'index.html'));
+        res.status(404).send('Blog post not found');
       }
     });
     app.use(express.static(distPath));

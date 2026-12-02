@@ -217,6 +217,7 @@ export const ar: Record<string, any> = {
     shareFacebook: 'مشاركة على فيسبوك',
     shareTwitter: 'مشاركة على تويتر',
     copyLink: 'نسخ الرابط',
+    linkCopied: 'تم نسخ الرابط',
     seoTitle: 'ccjaouhara | مجوهرات راقية',
   },
 

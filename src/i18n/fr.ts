@@ -217,6 +217,7 @@ export const fr: Record<string, any> = {
     shareFacebook: 'Partager sur Facebook',
     shareTwitter: 'Partager sur Twitter',
     copyLink: 'Copier le lien',
+    linkCopied: 'Lien copié',
     seoTitle: 'ccjaouhara | Fine Jewelry',
   },
 

@@ -134,6 +134,15 @@ export interface PublicBlogPost {
 
 export interface PublicBlogArticle extends PublicBlogPost {
   contentHtml: string;
+  // Optional because the retired database-backed blog DTO does not provide
+  // these fields. The six static articles always supply them.
+  seoTitle?: string;
+  metaDescription?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  focusKeyword?: string;
+  coverImageCaption?: string;
+  readingMinutes?: number;
 }
 
 export interface BlogAdminPost {
