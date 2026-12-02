@@ -5,10 +5,10 @@
   "outputDirectory": "dist",
   "devCommand": "npm run dev",
   "functions": {
-    "api/**/*.ts": {
-      "includeFiles": "dist/server.cjs"
-    }
-  },
+  "api/**/*.ts": {
+    "includeFiles": "dist/{server.cjs,index.html}"
+  }
+},
   "schedules": {
     "telegram-order-notifications": {
       "schedule": "*/15 * * * *",
@@ -17,6 +17,14 @@
     }
   },
   "rewrites": [
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/blog/:slug",
+      "destination": "/api/blog-page?slug=:slug"
+    },
     {
       "source": "/api/:path*",
       "destination": "/api/[...path]"

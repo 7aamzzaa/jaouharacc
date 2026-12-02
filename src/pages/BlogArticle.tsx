@@ -1,236 +1,188 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from '../i18n';
-import { Calendar, Clock, User, ArrowLeft, ArrowRight, Share2, Link, Check, Facebook, Twitter } from 'lucide-react';
-import { BlogPost } from '../types';
-import { defaultBlogPosts } from '../data/defaultBlogPosts';
+import { Calendar, ArrowLeft, ArrowRight, Link, Check, Clock } from 'lucide-react';
+import { staticBlogArticles } from '../data/staticBlogArticles';
+import { blogCanonicalUrl } from '../blog/seo';
 
 interface BlogArticleProps {
   slug: string;
   onPageChange: (pageName: string, params?: any) => void;
 }
 
+const FALLBACK_NOTICE: Record<string, string> = {
+  en: 'This article is published in French. The original French version is displayed below.',
+  ar: '\u0647\u0630\u0627 \u0627\u0644\u0645\u0642\u0627\u0644 \u0645\u0646\u0634\u0648\u0631 \u0628\u0627\u0644\u0644\u063a\u0629 \u0627\u0644\u0641\u0631\u0646\u0633\u064a\u0629. \u064a\u0638\u0647\u0631 \u0627\u0644\u0646\u0635 \u0627\u0644\u0641\u0631\u0646\u0633\u064a \u0627\u0644\u0623\u0635\u0644\u064a \u0623\u062f\u0646\u0627\u0647.',
+};
+
+function upsertMeta(attribute: 'name' | 'property', key: string, content: string): () => void {
+  const selector = `meta[${attribute}="${key}"]`;
+  const existing = document.head.querySelector<HTMLMetaElement>(selector);
+  if (existing) {
+    const previous = existing.getAttribute('content');
+    existing.setAttribute('content', content);
+    return () => {
+      if (previous === null) existing.removeAttribute('content');
+      else existing.setAttribute('content', previous);
+    };
+  }
+  const meta = document.createElement('meta');
+  meta.setAttribute(attribute, key);
+  meta.setAttribute('content', content);
+  document.head.appendChild(meta);
+  return () => meta.remove();
+}
+
+function upsertCanonical(href: string): () => void {
+  const existing = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (existing) {
+    const previous = existing.getAttribute('href');
+    existing.setAttribute('href', href);
+    return () => {
+      if (previous === null) existing.removeAttribute('href');
+      else existing.setAttribute('href', previous);
+    };
+  }
+  const link = document.createElement('link');
+  link.rel = 'canonical';
+  link.href = href;
+  document.head.appendChild(link);
+  return () => link.remove();
+}
+
 export default function BlogArticle({ slug, onPageChange }: BlogArticleProps) {
   const [copied, setCopied] = useState(false);
-  const { t, dir } = useTranslation();
+  const { t, dir, lang } = useTranslation();
 
-  const post = useMemo(
-    () => defaultBlogPosts.find(p => p.slug === slug) || null,
-    [slug]
-  );
-
-  const related = useMemo(
-    () => (post ? defaultBlogPosts.filter(p => p.category === post.category && p.id !== post.id).slice(0, 3) : []),
-    [post]
-  );
+  const post = staticBlogArticles[slug];
 
   useEffect(() => {
-    if (post) {
-      document.title = `${post.title} | ${t('blog.seo.title')}`;
-      let metaDesc = document.querySelector('meta[name="description"]');
-      const prev = metaDesc?.getAttribute('content') || '';
-      if (!metaDesc) {
-        metaDesc = document.createElement('meta');
-        metaDesc.setAttribute('name', 'description');
-        document.head.appendChild(metaDesc);
-      }
-      metaDesc.setAttribute('content', post.excerpt);
-      return () => {
-        document.title = t('blogArticle.seoTitle');
-        if (metaDesc) metaDesc.setAttribute('content', prev);
-      };
+    if (!post) {
+      document.title = t('blogArticle.notFound');
+      return;
     }
-  }, [post]);
 
-  const formatDate = (dateStr: string) =>
-    new Date(dateStr).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
+    const title = post.seoTitle || post.title;
+    const description = post.metaDescription || post.excerpt;
+    const canonical = blogCanonicalUrl(post.slug);
+    const image = post.coverImageUrl ? new URL(post.coverImageUrl, window.location.origin).href : '';
+    const ogTitle = post.ogTitle || post.title;
+    const ogDescription = post.ogDescription || description;
 
-  const handleShare = async (platform?: string) => {
-    const url = window.location.href;
-    if (platform === 'facebook') {
-      window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank');
-    } else if (platform === 'twitter') {
-      window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(post?.title || '')}`, '_blank');
-    } else {
-      try {
-        await navigator.clipboard.writeText(url);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      } catch { /* fallback */ }
+    let restoreCanonical: () => void = () => {};
+    const restores = [
+      upsertMeta('name', 'description', description),
+      upsertMeta('property', 'og:title', ogTitle),
+      upsertMeta('property', 'og:description', ogDescription),
+      upsertMeta('property', 'og:url', canonical),
+      upsertMeta('property', 'og:type', 'article'),
+      upsertMeta('name', 'twitter:card', 'summary_large_image'),
+      upsertMeta('name', 'twitter:title', ogTitle),
+      upsertMeta('name', 'twitter:description', ogDescription),
+    ];
+    if (image) {
+      restores.push(upsertMeta('property', 'og:image', image));
+      restores.push(upsertMeta('name', 'twitter:image', image));
     }
-  };
+    restoreCanonical = upsertCanonical(canonical);
+
+    // Run after the language provider's title effect so the article title wins.
+    const titleTimer = window.setTimeout(() => {
+      document.title = title;
+    }, 0);
+
+    return () => {
+      window.clearTimeout(titleTimer);
+      restores.forEach((restore) => restore());
+      restoreCanonical();
+    };
+  }, [post, lang]);
 
   if (!post) {
     return (
-      <div className="max-w-2xl mx-auto text-center py-24 px-6">
-        <p className="font-serif text-xl text-stone-800 mb-4">{t('blogArticle.notFound')}</p>
-        <button
-          onClick={() => onPageChange('blog')}
-          className="cursor-pointer inline-flex items-center gap-1.5 text-xs tracking-widest uppercase font-bold text-champagne-600 hover:text-champagne-700 transition-colors font-sans"
-        >
-          <ArrowLeft size={12} />
+      <div className="max-w-4xl mx-auto px-4 py-32 text-center" dir={dir}>
+        <h1 className="text-4xl font-serif italic text-stone-900 mb-6">{t('blogArticle.notFound')}</h1>
+        <p className="text-stone-500 font-sans font-light mb-10">{t('blog.noArticlesDesc')}</p>
+        <button type="button" onClick={() => onPageChange('blog')} className="cursor-pointer inline-flex items-center gap-2 bg-stone-900 text-white text-[10px] uppercase tracking-[0.2em] px-8 py-4 font-semibold hover:bg-champagne-500 transition-colors">
+          {dir === 'rtl' ? <ArrowRight size={14} /> : <ArrowLeft size={14} />}
           {t('blogArticle.back')}
         </button>
       </div>
     );
   }
 
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(window.location.href).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    });
+  };
+
+  const fallbackNotice = FALLBACK_NOTICE[lang] || '';
+  const publishedDate = post.publishedAt
+    ? new Date(post.publishedAt).toLocaleDateString(lang, { year: 'numeric', month: 'long', day: 'numeric' })
+    : '';
+  const readingTime = t('blogArticle.minRead', { min: post.readingMinutes ?? 5 });
+
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 space-y-10">
-      {/* Back link */}
-      <button
-        onClick={() => onPageChange('blog')}
-        className="cursor-pointer inline-flex items-center gap-1.5 text-[10px] tracking-widest uppercase font-bold text-champagne-600 hover:text-champagne-700 transition-colors font-sans"
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-24 md:pt-4 md:pb-32 animate-fade-in" dir={dir}>
+      <a
+        href="/blog"
+        onClick={(event) => { event.preventDefault(); onPageChange('blog'); }}
+        className="cursor-pointer inline-flex items-center gap-2 text-[10px] font-sans uppercase tracking-[0.2em] text-stone-500 hover:text-stone-900 transition-colors mb-12 group"
       >
-        {dir === 'ltr' ? <ArrowLeft size={12} /> : <ArrowRight size={12} />}
+        {dir === 'rtl' ? <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" /> : <ArrowLeft size={14} className="transition-transform group-hover:-translate-x-1" />}
         {t('blogArticle.back')}
-      </button>
+      </a>
 
-      {/* Hero Image */}
-      <div className="aspect-[21/9] relative overflow-hidden rounded-xl border border-champagne-150">
-        <img
-          src={post.image}
-          alt={post.title}
-          className="w-full h-full object-cover"
-        />
-      </div>
-
-      {/* Article Header */}
-      <div className="space-y-4 text-start" dir={dir}>
-        <span className="inline-block text-[9px] tracking-widest uppercase font-bold text-champagne-600 bg-champagne-50 border border-champagne-200 px-3 py-1.5 rounded-sm font-sans">
-          {post.category}
-        </span>
-        <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl text-stone-900 font-black leading-tight tracking-tight">
-          {post.title}
-        </h1>
-        <div className="flex flex-wrap items-center gap-4 text-[10px] text-stone-400 font-sans justify-end">
-          <span className="flex items-center gap-1.5">
-            <Calendar size={11} />
-            {formatDate(post.date)}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <User size={11} />
-            {post.author}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Clock size={11} />
-            {post.content.split(' ').length > 200 ? t('blogArticle.minRead', { min: '5' }) : t('blogArticle.minRead', { min: '3' })}
-          </span>
+      {lang !== 'fr' && fallbackNotice && (
+        <div role="note" className="mb-12 flex items-start gap-4 border border-champagne-200 bg-champagne-50 px-5 py-4" dir={dir}>
+          <span className="mt-0.5 flex-none bg-stone-900 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.2em] text-white">FR</span>
+          <p className="font-sans text-sm font-light leading-relaxed text-stone-600">{fallbackNotice}</p>
         </div>
-        {/* Tags */}
-        <div className="flex flex-wrap gap-1.5 justify-end pt-1">
-          {post.tags.map(tag => (
-            <span
-              key={tag}
-              className="text-[9px] tracking-wider uppercase text-stone-400 bg-stone-50 border border-stone-200 px-2 py-1 rounded-sm font-sans"
-            >
-              #{tag}
-            </span>
-          ))}
-        </div>
-      </div>
+      )}
 
-      {/* Divider */}
-      <div className="w-full h-[1px] bg-champagne-150"></div>
-
-      {/* Article Content */}
-      <article
-        className="prose prose-stone prose-sm max-w-none text-start font-sans leading-relaxed text-stone-700 space-y-4 [&_p]:text-sm [&_p]:leading-[1.9] [&_strong]:text-stone-900 [&_strong]:font-bold"
-        dir={dir}
-        dangerouslySetInnerHTML={{ __html: post.content }}
-      />
-
-      {/* Divider */}
-      <div className="w-full h-[1px] bg-champagne-150"></div>
-
-      {/* Social Sharing */}
-      <div className="flex flex-col sm:flex-row items-center gap-4 justify-between" dir={dir}>
-        <span className="text-[10px] tracking-widest uppercase font-bold text-stone-500 font-sans">
-          {t('blogArticle.share')}
-        </span>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => handleShare('facebook')}
-            className="cursor-pointer w-9 h-9 rounded-full bg-stone-100 hover:bg-champagne-500 hover:text-white border border-stone-200 flex items-center justify-center text-stone-600 transition-all"
-            aria-label={t('blogArticle.shareFacebook')}
-          >
-            <Facebook size={14} />
-          </button>
-          <button
-            onClick={() => handleShare('twitter')}
-            className="cursor-pointer w-9 h-9 rounded-full bg-stone-100 hover:bg-champagne-500 hover:text-white border border-stone-200 flex items-center justify-center text-stone-600 transition-all"
-            aria-label={t('blogArticle.shareTwitter')}
-          >
-            <Twitter size={14} />
-          </button>
-          <button
-            onClick={() => handleShare()}
-            className="cursor-pointer w-9 h-9 rounded-full bg-stone-100 hover:bg-champagne-500 hover:text-white border border-stone-200 flex items-center justify-center text-stone-600 transition-all"
-            aria-label={t('blogArticle.copyLink')}
-          >
-            {copied ? <Check size={14} className="text-emerald-500" /> : <Link size={14} />}
-          </button>
-          <button
-            onClick={() => handleShare()}
-            className="cursor-pointer w-9 h-9 rounded-full bg-stone-100 hover:bg-champagne-500 hover:text-white border border-stone-200 flex items-center justify-center text-stone-600 transition-all"
-            aria-label={t('common.share')}
-          >
-            <Share2 size={14} />
-          </button>
-        </div>
-      </div>
-
-      {/* Related Articles */}
-      {related.length > 0 && (
-        <section className="space-y-6 pt-4">
-          <div className="text-center space-y-2">
-            <span className="text-[10px] tracking-widest uppercase font-bold text-champagne-500 block font-sans">
-              {t('blogArticle.youMayAlsoLike')}
-            </span>
-            <h2 className="font-serif text-2xl text-stone-900 font-bold">{t('blogArticle.related')}</h2>
-            <div className="w-12 h-[2px] bg-champagne-500 mx-auto rounded-full"></div>
+      <article lang="fr" dir="ltr">
+        <div className="mb-10">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 mb-6">
+            <span className="text-champagne-700 text-[10px] font-bold uppercase tracking-[0.3em] font-sans">{post.categoryLabel}</span>
+            <span className="font-sans text-[10px] font-bold uppercase tracking-[0.2em] text-stone-500">FR</span>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {related.map(rel => (
-              <article
-                key={rel.id}
-                className="bg-white border border-champagne-150 rounded-lg overflow-hidden shadow-xs hover:shadow-md hover:border-champagne-300 transition-all duration-300 group"
-              >
-                <div
-                  onClick={() => onPageChange('blog-article', { slug: rel.slug })}
-                  className="cursor-pointer aspect-[4/3] relative overflow-hidden bg-stone-100"
-                >
-                  <img
-                    src={rel.image}
-                    alt={rel.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-                    loading="lazy"
-                  />
-                </div>
-                <div className="p-4 space-y-2 text-start" dir={dir}>
-                  <time className="text-[9px] text-stone-400 font-sans">{formatDate(rel.date)}</time>
-                  <h3
-                    onClick={() => onPageChange('blog-article', { slug: rel.slug })}
-                    className="cursor-pointer font-serif text-sm text-stone-800 group-hover:text-champagne-600 font-bold leading-snug transition-colors"
-                  >
-                    {rel.title}
-                  </h3>
-                  <button
-                    onClick={() => onPageChange('blog-article', { slug: rel.slug })}
-                    className="cursor-pointer inline-flex items-center gap-1 text-[9px] tracking-widest uppercase font-bold text-champagne-600 hover:text-champagne-700 transition-colors font-sans"
-                  >
-                    {t('blog.readMore')}
-                    {dir === 'ltr' ? <ArrowRight size={10} /> : <ArrowLeft size={10} />}
-                  </button>
-                </div>
-              </article>
+          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-serif italic text-stone-900 leading-[1.15] tracking-tight mb-8">{post.title}</h1>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-[10px] font-sans tracking-widest text-stone-500 uppercase pb-10 border-b border-champagne-100">
+            <span className="flex items-center gap-2 text-stone-700 font-semibold"><Clock size={13} />{readingTime}</span>
+            {publishedDate && (
+              <span className="flex items-center gap-2"><Calendar size={13} />{publishedDate}</span>
+            )}
+          </div>
+        </div>
+
+        <figure className="mb-14 md:mb-16">
+          <img src={post.coverImageUrl} alt={post.coverImageAlt || post.title} className="w-full h-auto bg-stone-100" />
+          {post.coverImageCaption && (
+            <figcaption className="mt-3 font-sans text-xs font-light italic text-stone-500">{post.coverImageCaption}</figcaption>
+          )}
+        </figure>
+
+        <div
+          className="blog-article-content max-w-none font-sans text-stone-600 leading-[2] text-[15px] md:text-base font-light"
+          dangerouslySetInnerHTML={{ __html: post.contentHtml }}
+        />
+
+        {post.tags.length > 0 && (
+          <div className="mt-16 flex flex-wrap gap-2">
+            {post.tags.map((tag) => (
+              <span key={tag} className="text-[9px] font-sans uppercase tracking-widest text-stone-500 bg-stone-50 border border-stone-200 px-3 py-1.5">#{tag}</span>
             ))}
           </div>
-        </section>
-      )}
+        )}
+      </article>
+
+      <div className="mt-16 pt-10 border-t border-champagne-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+        <p className="font-sans text-[10px] uppercase tracking-[0.2em] text-stone-500">CCJAOUHARA</p>
+        <button type="button" onClick={handleCopyLink} className="cursor-pointer flex items-center gap-2 text-[10px] font-sans uppercase tracking-widest text-stone-500 hover:text-stone-900 transition-colors border border-stone-200 px-4 py-2.5">
+          {copied ? <><Check size={14} className="text-green-600" />{t('blogArticle.linkCopied')}</> : <><Link size={14} />{t('blogArticle.copyLink')}</>}
+        </button>
+      </div>
     </div>
   );
 }

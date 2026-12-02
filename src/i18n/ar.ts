@@ -196,12 +196,15 @@ export const ar: Record<string, any> = {
     readMore: 'اقرأي المزيد',
     readArticle: 'اقرأي المقال',
     loadMore: 'تحميل المزيد من المقالات',
+    featured: 'مميز',
+    loading: 'جارٍ التحميل...',
+    noArticles: 'لا توجد مقالات بعد',
+    noArticlesDesc: 'ستظهر قصص جديدة هنا قريباً.',
     empty: {
       title: 'لا توجد مقالات تطابق بحثك.',
       desc: 'جربي تعديل الفلاتر أو كلمة البحث.',
       reset: 'إعادة تعيين جميع الفلاتر',
     },
-    categories: ['صيحات المجوهرات', 'نصائح الموضة', 'أفكار الهدايا', 'العناية بالمجوهرات', 'أناقة المرأة', 'مجموعات جديدة'],
   },
 
   blogArticle: {
@@ -214,6 +217,7 @@ export const ar: Record<string, any> = {
     shareFacebook: 'مشاركة على فيسبوك',
     shareTwitter: 'مشاركة على تويتر',
     copyLink: 'نسخ الرابط',
+    linkCopied: 'تم نسخ الرابط',
     seoTitle: 'ccjaouhara | مجوهرات راقية',
   },
 

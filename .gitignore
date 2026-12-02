@@ -8,3 +8,4 @@ coverage/
 !.env.example
 stats.json
 supabase/.temp/
+blog-source/

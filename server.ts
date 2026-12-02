@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'path';
 import Stripe from 'stripe';
 import {
@@ -49,7 +50,7 @@ import {
   restoreProductStock,
   rotateOrderAccessTokenHash
 } from './serverDB';
-import { Product, ProductVariant, Review, PublicReview, Order, PublicOrder, PublicOrderItem } from './src/types';
+import { Product, ProductVariant, Review, PublicReview, Order, PublicOrder, PublicOrderItem, PublicBlogArticle } from './src/types';
 import { collectOriginalImageUrls } from './src/telegram/orderMessage';
 import { redactedTelegramError } from './src/telegram/client';
 import {
@@ -58,7 +59,16 @@ import {
   requeueExistingOrderNotification,
   SupabaseLike
 } from './src/telegram/outbox';
+import { BlogValidationError, normalizeBlogInput } from './serverBlogValidation';
 
+import { staticBlogArticles } from './src/data/staticBlogArticles';
+import {
+  absoluteSiteUrl,
+  blogCanonicalUrl,
+  buildBlogPostingSchema,
+  buildBlogSitemapUrls,
+  escapeXml,
+} from './src/blog/seo';
 export const app = express();
 const PORT = 3000;
 
@@ -162,6 +172,81 @@ function toAdminOrder(order: Order): Omit<Order, 'access_token_hash'> {
   return safe;
 }
 
+function escapeHtml(input: string): string {
+  return String(input)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function serializeJsonLd(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function stripBlogHeadTags(html: string): string {
+  return html
+    .replace(/<title>[\s\S]*?<\/title>/gi, '')
+    .replace(/<meta\b[^>]*\bname=["'](?:description|robots|twitter:[^"']+)["'][^>]*>/gi, '')
+    .replace(/<meta\b[^>]*\bproperty=["']og:(?:title|description|url|type|image|image:alt)["'][^>]*>/gi, '')
+    .replace(/<link\b[^>]*\brel=["']canonical["'][^>]*>/gi, '');
+}
+
+function injectHeadBlock(html: string, block: string): string {
+  if (/<\/head>/i.test(html)) {
+    return html.replace(/<\/head>/i, `${block}\n</head>`);
+  }
+  return `${block}\n${html}`;
+}
+
+function injectBlogSeo(html: string, article?: PublicBlogArticle): string {
+  const cleaned = stripBlogHeadTags(html);
+  if (!article) {
+    return injectHeadBlock(
+      cleaned,
+      [
+        '<title>Article Not Found | ccjaouhara</title>',
+        '<meta name="robots" content="noindex, follow" />',
+      ].join('\n'),
+    );
+  }
+
+  const title = article.seoTitle || article.title;
+  const description = article.metaDescription || article.excerpt || '';
+  const ogTitle = article.ogTitle || article.title;
+  const ogDescription = article.ogDescription || description;
+  const canonical = blogCanonicalUrl(article.slug);
+  const image = article.coverImageUrl ? absoluteSiteUrl(article.coverImageUrl) : '';
+  const imageAlt = article.coverImageAlt || article.title;
+  const schema = buildBlogPostingSchema(article);
+
+  const tags = [
+    `<title>${escapeHtml(title)}</title>`,
+    `<meta name="description" content="${escapeHtml(description)}" />`,
+    '<meta name="robots" content="index, follow" />',
+    `<link rel="canonical" href="${escapeHtml(canonical)}" />`,
+    '<meta property="og:type" content="article" />',
+    `<meta property="og:title" content="${escapeHtml(ogTitle)}" />`,
+    `<meta property="og:description" content="${escapeHtml(ogDescription)}" />`,
+    `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
+    image ? `<meta property="og:image" content="${escapeHtml(image)}" />` : '',
+    image ? `<meta property="og:image:alt" content="${escapeHtml(imageAlt)}" />` : '',
+    '<meta name="twitter:card" content="summary_large_image" />',
+    `<meta name="twitter:title" content="${escapeHtml(ogTitle)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(ogDescription)}" />`,
+    image ? `<meta name="twitter:image" content="${escapeHtml(image)}" />` : '',
+    `<script type="application/ld+json">${serializeJsonLd(schema)}</script>`,
+  ].filter(Boolean);
+
+  return injectHeadBlock(cleaned, tags.join('\n'));
+}
+
 // HTTP error carrying an explicit status code so handlers can map it.
 class HttpError extends Error {
   status: number;
@@ -211,6 +296,24 @@ setInterval(() => {
     }
   }
 }, 5 * 60 * 1000).unref();
+
+// ------------------------------------------------------------------------
+// BLOG PUBLIC POSTS (serverless-friendly: 503 when Supabase unavailable)
+// ------------------------------------------------------------------------
+app.get('/api/blog/posts', async (req, res) => {
+  try {
+    const supabaseUrl = process.env.SUPABASE_URL;
+    if (!supabaseUrl) {
+      return res.status(503).json({ code: 'local_storage_unavailable' });
+    }
+    // Supabase is configured – in a full deployment the RPC would be invoked here.
+    // For the static/blogless mode we simply return 503 so the frontend can gracefully
+    // fall back to the pre-rendered /blog/:slug pages that are part of the Vite build.
+    return res.status(503).json({ code: 'local_storage_unavailable' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to retrieve blog posts', details: err.message });
+  }
+});
 
 // ------------------------------------------------------------------------
 // ADMIN AUTHENTICATION
@@ -1380,15 +1483,65 @@ app.post(
 );
 
 // Stripe / online card payments are not offered by CCJAOUHARA (COD only).
-// Keep the legacy route explicit so callers receive a JSON 404 instead of the
-// SPA fallback. No Stripe client is initialized and no session is created.
 app.post('/api/checkout/create-session', (_req, res) => {
   res.status(404).json({ error: 'Stripe checkout is not available' });
+});
+
+app.get(['/sitemap.xml', '/api/sitemap'], async (_req, res) => {
+  try {
+    res.set('Content-Type', 'application/xml; charset=utf-8');
+    res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    const baseUrl = 'https://www.ccjaouhara.com';
+    const staticPaths = ['/', '/shop', '/blog', '/faq', '/size-guide', '/shipping', '/about', '/press', '/contact', '/privacy'];
+    const products = await getProducts();
+    const productUrls = products
+      .filter((p: any) => typeof p.slug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(p.slug))
+      .map((p: any) => `${baseUrl}/product/${p.slug}`);
+    const blogUrls = buildBlogSitemapUrls(staticBlogArticles);
+    const urls = [...staticPaths.map((p) => p === '/' ? baseUrl : `${baseUrl}${p}`), ...blogUrls, ...productUrls];
+    const now = new Date().toISOString();
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((loc) => `  <url><loc>${escapeXml(loc)}</loc><lastmod>${escapeXml(now)}</lastmod></url>`).join('\n')}\n</urlset>\n`;
+    res.send(xml);
+  } catch (error) {
+    res.status(500).set('Content-Type', 'application/xml; charset=utf-8').send('<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>');
+  }
 });
 
 // ------------------------------------------------------------------------
 // VITE CLIENT SYSTEM INTEGRATION
 // ------------------------------------------------------------------------
+
+async function renderBlogSlugPage(req: express.Request, res: express.Response, html: string, transform?: (html: string) => Promise<string>): Promise<void> {
+  try {
+    const slug = req.params.slug || (req.query.slug as string) || '';
+    const post = staticBlogArticles[slug] || undefined;
+    const rawHtml = transform ? await transform(html) : html;
+    const injected = injectBlogSeo(rawHtml, post);
+    res.status(post ? 200 : 404);
+    res.set('Cache-Control', post ? 'public, s-maxage=60, stale-while-revalidate=300' : 'no-store');
+    res.type('html').send(injected);
+  } catch (error) {
+    res.status(503).type('html').send(html);
+  }
+}
+
+app.get('/api/blog-page', async (req, res) => {
+  try {
+    const slug = typeof req.query.slug === 'string' ? req.query.slug : '';
+    const post = staticBlogArticles[slug];
+    if (!post) return res.status(404).send('Blog post not found');
+    const distPath = path.join(process.cwd(), 'dist');
+    const indexFile = path.join(distPath, 'index.html');
+    if (!fsSync.existsSync(indexFile)) {
+      return res.status(404).send('Not found');
+    }
+    const html = await readFile(indexFile, 'utf8');
+    (req as any).params = { ...(req as any).params, slug };
+    await renderBlogSlugPage(req, res, html);
+  } catch (error) {
+    res.status(500).send('Server error');
+  }
+});
 
 async function start() {
   if (process.env.NODE_ENV === 'production') {
@@ -1408,6 +1561,14 @@ async function start() {
         next(error);
       }
     });
+    app.get('/blog/:slug', async (req, res, next) => {
+      try {
+        const html = await readFile(path.join(process.cwd(), 'index.html'), 'utf8');
+        await renderBlogSlugPage(req, res, html, (t) => vite.transformIndexHtml(req.originalUrl, t));
+      } catch (error) {
+        next(error);
+      }
+    });
     app.use(vite.middlewares);
     console.log('[Vite] Middleware injected. Direct browser compilation running.');
   } else {
@@ -1421,6 +1582,20 @@ async function start() {
     });
     app.get('/admin', (req, res) => {
       res.sendFile(path.join(distPath, 'admin.html'));
+    });
+    app.get('/blog/:slug', async (req, res) => {
+      try {
+        const slug = req.params.slug || '';
+        const post = staticBlogArticles[slug];
+        const html = await readFile(path.join(distPath, 'index.html'), 'utf8');
+        if (post) {
+          await renderBlogSlugPage(req, res, html);
+        } else {
+          res.status(404).send('Blog post not found');
+        }
+      } catch {
+        res.status(404).send('Blog post not found');
+      }
     });
     app.use(express.static(distPath));
     app.get('*', (req, res) => {

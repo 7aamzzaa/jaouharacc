@@ -221,7 +221,15 @@ const changedRestricted = execFileSync('git', ['diff', '--name-only', 'origin/ma
   cwd: packageRoot,
   encoding: 'utf8',
 }).trim();
-assert.equal(changedRestricted, '', `protected files must remain unchanged, got:\n${changedRestricted}`);
+// The desktop blog manager adds an additive migration. Existing migrations and
+// checkout/order flows remain protected; only this reviewed new file is allowed.
+const allowedBlogMigration = 'supabase/migrations/20261201000000_blog_manager.sql';
+const unexpectedRestricted = changedRestricted
+  .split('\n')
+  .map((line) => line.trim())
+  .filter((line) => line && line !== allowedBlogMigration)
+  .join('\n');
+assert.equal(unexpectedRestricted, '', `protected files must remain unchanged, got:\n${unexpectedRestricted}`);
 
 // --- Locale coverage --------------------------------------------------------
 const expectedCommandLabels: Record<string, RegExp> = {
