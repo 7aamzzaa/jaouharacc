@@ -71,6 +71,10 @@ assert.ok(serverSource.includes('injectBlogSeo'), 'server must use injectBlogSeo
 assert.ok(serverSource.includes('/sitemap.xml'), 'server must handle sitemap.xml');
 // /blog/:slug route serves static articles (see vercel.json rewrite)
 assert.ok(serverSource.includes("app.get('/blog/:slug'"), 'server must handle blog slug routes');
+// Vercel selects the function via rewrite but keeps the original /blog/:slug path,
+// so the handler must also be registered outside the local-only start() function.
+assert.ok(serverSource.includes('const isVercelRuntime'), 'server must detect the Vercel function runtime');
+assert.ok(serverSource.includes('if (isVercelRuntime)'), 'server must register the Vercel blog route outside start()');
 // /api/blog-page serves static blog posts with SEO injection
 assert.ok(serverSource.includes("app.get('/api/blog-page'"), 'server must have blog page SEO route');
 // Sitemap includes the six owner articles and still generates product/static paths
@@ -88,6 +92,8 @@ const vercel = JSON.parse(read('vercel.json'));
 const rewriteSources = vercel.rewrites.map((r: any) => r.source);
 assert.ok(rewriteSources.includes('/sitemap.xml'), 'vercel must rewrite /sitemap.xml');
 assert.ok(rewriteSources.includes('/blog/:slug'), 'vercel must rewrite /blog/:slug');
+const blogRewrite = vercel.rewrites.find((r: any) => r.source === '/blog/:slug');
+assert.equal(blogRewrite.destination, '/api/blog-page?slug=:slug', 'vercel must preserve the slug query parameter when rewriting /blog/:slug');
 const includeFiles = vercel.functions?.['api/**/*.ts']?.includeFiles;
 const includesServerBundle =
   (typeof includeFiles === 'string' && includeFiles.includes('server.cjs')) ||

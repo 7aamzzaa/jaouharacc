@@ -129,6 +129,31 @@ const server = app.listen(0, async () => {
     const unknown = await request(address.port, '/api/blog-page?slug=not-a-real-article');
     assert.equal(unknown.status, 404, 'unknown slug must return HTTP 404');
 
+    // Vercel's top-level /blog/:slug rewrite selects this function but leaves
+    // the original path on the request. Simulate that exact serverless request
+    // against the built bundle, not the local-only /blog/:slug route in start().
+    const rewrittenArticle = await request(address.port, '/blog/bracelets-femme-maroc');
+    assert.equal(rewrittenArticle.status, 200, 'GET /blog/:slug must return HTTP 200 in the Vercel function runtime');
+    assert.ok(
+      rewrittenArticle.body.includes('<link rel="canonical" href="https://www.ccjaouhara.com/blog/bracelets-femme-maroc" />'),
+      'GET /blog/:slug must preserve the article canonical URL',
+    );
+    assert.ok(
+      rewrittenArticle.body.includes('<title>Bracelets femme au Maroc : guide de style | CCJAOUHARA</title>'),
+      'GET /blog/:slug must preserve the owner-supplied SEO title',
+    );
+
+    for (const slug of publishedSlugs) {
+      const response = await request(address.port, `/blog/${slug}`);
+      assert.equal(response.status, 200, `published article URL must return HTTP 200: /blog/${slug}`);
+    }
+    for (const slug of retiredSlugs) {
+      const response = await request(address.port, `/blog/${slug}`);
+      assert.equal(response.status, 404, `retired article URL must return HTTP 404: /blog/${slug}`);
+    }
+    const unknownArticle = await request(address.port, '/blog/not-a-real-article');
+    assert.equal(unknownArticle.status, 404, 'unknown article URL must return HTTP 404');
+
     const sitemap = await request(address.port, '/sitemap.xml');
     assert.equal(sitemap.status, 200, 'sitemap must return HTTP 200');
     assert.ok(sitemap.body.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), 'sitemap must be XML');

@@ -1511,6 +1511,8 @@ app.get(['/sitemap.xml', '/api/sitemap'], async (_req, res) => {
 // VITE CLIENT SYSTEM INTEGRATION
 // ------------------------------------------------------------------------
 
+const isVercelRuntime = process.env.VERCEL === '1' || process.env.VERCEL_FUNCTION === '1' || !!process.env.VERCEL_ENV;
+
 async function renderBlogSlugPage(req: express.Request, res: express.Response, html: string, transform?: (html: string) => Promise<string>): Promise<void> {
   try {
     const slug = req.params.slug || (req.query.slug as string) || '';
@@ -1542,6 +1544,21 @@ app.get('/api/blog-page', async (req, res) => {
     res.status(500).send('Server error');
   }
 });
+
+// Vercel's top-level rewrite selects the API function but preserves the
+// original /blog/:slug path for the function runtime. Register the static
+// article handler at module scope so serverless requests do not fall through
+// to Express's default 404 (the routes in start() are local-only).
+if (isVercelRuntime) {
+  app.get('/blog/:slug', async (req, res) => {
+    try {
+      const html = await readFile(path.join(process.cwd(), 'dist', 'index.html'), 'utf8');
+      await renderBlogSlugPage(req, res, html);
+    } catch {
+      res.status(404).send('Blog post not found');
+    }
+  });
+}
 
 async function start() {
   if (process.env.NODE_ENV === 'production') {
@@ -1617,7 +1634,6 @@ export default app;
 
 // Local development / standalone production server only. Vercel Functions
 // import the exported app directly and must not open a listening socket.
-const isVercelRuntime = process.env.VERCEL === '1' || process.env.VERCEL_FUNCTION === '1' || !!process.env.VERCEL_ENV;
 if (!isVercelRuntime) {
   start().catch(err => {
     console.error('[ccjaouhara Server] Initialization sequence failure:', err);
