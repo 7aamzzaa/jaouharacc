@@ -7,6 +7,7 @@ import { useTranslation } from './i18n';
 import { getMaxQuantity, isAvailabilityToConfirm, resolveVariantOrDefault } from './data/productOptions';
 import { getVariantLabel, getVariantLabelFromFields } from './i18n/variantLabels';
 import { CurrencyProvider, useCurrency } from './CurrencyContext';
+import { useTheme } from './ThemeContext';
 import MobileBottomNav from './components/MobileBottomNav';
 import ToastContainer, { showToast } from './components/ToastContainer';
 import { useRouteSeo } from './seo';
@@ -70,6 +71,7 @@ export default function App() {
   });
 
   const { t, lang, dir } = useTranslation();
+  const { theme } = useTheme();
 
   const [isCartOpen, setIsCartOpen] = useState(false);
 
@@ -310,10 +312,34 @@ export default function App() {
   };
 
   const currentPage = getCurrentPage(location.pathname);
-  const isMobileAdminShell = useAdminShellMode(currentPage === 'admin');
+  const isAdminRoute = currentPage === 'admin';
+  const isStorefrontRoute = !isAdminRoute;
+  const isMobileAdminShell = useAdminShellMode(isAdminRoute);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const useDarkTheme = isStorefrontRoute && theme === 'dark';
+
+    root.classList.toggle('dark', useDarkTheme);
+    root.dataset.theme = useDarkTheme ? 'dark' : 'light';
+    root.style.colorScheme = useDarkTheme ? 'dark' : 'light';
+
+    if (useDarkTheme) {
+      document.body.style.backgroundColor = '#12100E';
+    } else {
+      document.body.style.removeProperty('background-color');
+    }
+  }, [isStorefrontRoute, theme]);
 
   return (
-    <div className={isMobileAdminShell ? 'flex flex-col min-h-screen bg-[#1F1A17] selection:bg-[#C5A35C]/30' : 'flex flex-col min-h-screen bg-champagne-50/20 selection:bg-champagne-200'}>
+    <div
+      className={
+        isMobileAdminShell
+          ? 'flex flex-col min-h-screen bg-[#1F1A17] selection:bg-[#C5A35C]/30'
+          : `flex flex-col min-h-screen bg-champagne-50/20 selection:bg-champagne-200 ${isStorefrontRoute ? 'storefront-theme' : ''}`
+      }
+      data-theme={isStorefrontRoute ? theme : undefined}
+    >
 
       {!isMobileAdminShell && <Marquee hideOnMobileHome={currentPage === 'home'} />}
 

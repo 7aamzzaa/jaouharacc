@@ -6,6 +6,21 @@
     <title>مجوهرات ccjaouhara | مجوهرات راقية</title>
 
     <script>
+      (function () {
+        try {
+          var savedTheme = localStorage.getItem('ccjaouhara_theme');
+          if (savedTheme === 'dark' && !window.location.pathname.startsWith('/admin')) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.dataset.theme = 'dark';
+            document.documentElement.style.colorScheme = 'dark';
+          }
+        } catch (error) {
+          // The storefront defaults to light when storage is unavailable.
+        }
+      })();
+    </script>
+
+    <script>
       window.dataLayer = window.dataLayer || [];
       window.gtag = function () { window.dataLayer.push(arguments); };
       window.gtag('consent', 'default', {

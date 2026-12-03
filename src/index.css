@@ -722,3 +722,508 @@ body {
   }
 }
 
+/* ── Storefront Light / Dark theme ─────────────────────────────────────── */
+/* The dark palette is scoped to the storefront shell so the admin dashboard
+   keeps its original light surfaces and brand colors. */
+
+.storefront-theme[data-theme="dark"] {
+  --theme-bg: #12100e;
+  --theme-surface: #201a16;
+  --theme-surface-raised: #29221c;
+  --theme-surface-soft: #1b1613;
+  --theme-surface-warm: #241d18;
+  --theme-ivory: #f6efe5;
+  --theme-ivory-soft: #e9ded0;
+  --theme-muted: #c9bbaa;
+  --theme-subtle: #a99784;
+  --theme-faint: #7e6f60;
+  --theme-border: #3a3028;
+  --theme-border-strong: #4d3e32;
+  --theme-border-gold: #5c482f;
+  --theme-gold: #d4af37;
+  --theme-gold-soft: #c5a059;
+  --theme-gold-bright: #e8cc86;
+  --theme-rose: #e6a7b6;
+  --theme-success: #81d6b0;
+  --theme-warning: #eacb7c;
+  --theme-danger: #f0a7a7;
+
+  color-scheme: dark;
+  background-color: var(--theme-bg);
+  color: var(--theme-ivory);
+}
+
+html.dark body {
+  background-color: #12100e;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #12100e;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #4a3b2f;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #6a543d;
+}
+
+.storefront-theme[data-theme="dark"] ::selection {
+  background: rgba(197, 160, 89, 0.32);
+  color: var(--theme-ivory);
+}
+
+/* Surfaces */
+.storefront-theme[data-theme="dark"] [class~="bg-white"],
+.storefront-theme[data-theme="dark"] [class~="bg-white/40"],
+.storefront-theme[data-theme="dark"] [class~="bg-white/60"],
+.storefront-theme[data-theme="dark"] [class~="bg-white/80"],
+.storefront-theme[data-theme="dark"] [class~="bg-white/85"],
+.storefront-theme[data-theme="dark"] [class~="bg-white/90"],
+.storefront-theme[data-theme="dark"] [class~="bg-white/95"],
+.storefront-theme[data-theme="dark"] [class~="bg-white/98"],
+.storefront-theme[data-theme="dark"] [class~="focus:bg-white"]:focus,
+.storefront-theme[data-theme="dark"] [class~="bg-[#FFFDFB]"],
+.storefront-theme[data-theme="dark"] [class~="bg-[#FFFBF1]"],
+.storefront-theme[data-theme="dark"] [class~="bg-[#FCFAF6]"] {
+  background-color: var(--theme-surface);
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-stone-50"],
+.storefront-theme[data-theme="dark"] [class~="bg-stone-50/50"],
+.storefront-theme[data-theme="dark"] [class~="bg-stone-50/60"],
+.storefront-theme[data-theme="dark"] [class~="bg-stone-50/70"],
+.storefront-theme[data-theme="dark"] [class~="bg-[#FAF7F2]"],
+.storefront-theme[data-theme="dark"] [class~="bg-[#FAF7F3]"],
+.storefront-theme[data-theme="dark"] [class~="bg-[#FFF9F8]"],
+.storefront-theme[data-theme="dark"] [class~="bg-[#FAF7F2]/40"],
+.storefront-theme[data-theme="dark"] [class~="bg-[#FAF7F2]/50"] {
+  background-color: var(--theme-surface-soft);
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-[#FAF7F2]/30"] {
+  background-color: var(--theme-bg);
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-50"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-50/30"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-50/50"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-50/60"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-100"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-105"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-150"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-200"],
+.storefront-theme[data-theme="dark"] [class~="bg-luxe-pink-50"] {
+  background-color: var(--theme-surface-warm);
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-50/20"] {
+  background-color: transparent;
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-stone-100"],
+.storefront-theme[data-theme="dark"] [class~="bg-stone-100/80"],
+.storefront-theme[data-theme="dark"] [class~="bg-stone-200"],
+.storefront-theme[data-theme="dark"] [class~="bg-stone-200/70"] {
+  background-color: var(--theme-surface-raised);
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-stone-300"] {
+  background-color: #3a3028;
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-stone-900"] {
+  background-color: #2b231d;
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-[#1F1A17]"] {
+  background-color: #2a231e;
+}
+
+/* Status and informational surfaces */
+.storefront-theme[data-theme="dark"] [class~="bg-emerald-50"],
+.storefront-theme[data-theme="dark"] [class~="bg-emerald-100"] {
+  background-color: #142a22;
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-rose-50"],
+.storefront-theme[data-theme="dark"] [class~="bg-rose-100"] {
+  background-color: #2d191d;
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-amber-50"],
+.storefront-theme[data-theme="dark"] [class~="bg-amber-50/50"],
+.storefront-theme[data-theme="dark"] [class~="bg-amber-50/60"],
+.storefront-theme[data-theme="dark"] [class~="bg-amber-100/30"] {
+  background-color: #2c2415;
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-sky-50"] {
+  background-color: #15242d;
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-blue-50"] {
+  background-color: #16202d;
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-orange-50"] {
+  background-color: #2d1d15;
+}
+
+/* Gradients that use light editorial stops */
+.storefront-theme[data-theme="dark"] .home-hero-section {
+  background: linear-gradient(135deg, #171310 0%, #1d1714 48%, #241a13 100%);
+}
+
+.storefront-theme[data-theme="dark"] [class~="from-champagne-100/40"] {
+  --tw-gradient-from: #221c17;
+}
+
+.storefront-theme[data-theme="dark"] [class~="to-champagne-100/20"] {
+  --tw-gradient-to: #1a1512;
+}
+
+.storefront-theme[data-theme="dark"] [class~="via-white"] {
+  --tw-gradient-via: #1e1915;
+}
+
+.storefront-theme[data-theme="dark"] [class~="to-white"] {
+  --tw-gradient-to: #1a1512;
+}
+
+.storefront-theme[data-theme="dark"] [class~="from-[#FFF7F3]"] {
+  --tw-gradient-from: #211a15;
+}
+
+.storefront-theme[data-theme="dark"] [class~="to-[#FFFAF7]"] {
+  --tw-gradient-to: #1a1512;
+}
+
+.storefront-theme[data-theme="dark"] [class~="from-[#FFF9F5]"] {
+  --tw-gradient-from: #171310;
+}
+
+.storefront-theme[data-theme="dark"] [class~="via-[#FFFDFB]"] {
+  --tw-gradient-via: #1d1714;
+}
+
+.storefront-theme[data-theme="dark"] [class~="to-[#FFF3EB]"] {
+  --tw-gradient-to: #241a13;
+}
+
+.storefront-theme[data-theme="dark"] [class~="from-stone-50/70"] {
+  --tw-gradient-from: #1e1915;
+}
+
+/* Borders and separators */
+.storefront-theme[data-theme="dark"] [class~="border-stone-50"],
+.storefront-theme[data-theme="dark"] [class~="border-stone-100"],
+.storefront-theme[data-theme="dark"] [class~="border-stone-105"],
+.storefront-theme[data-theme="dark"] [class~="border-stone-150"],
+.storefront-theme[data-theme="dark"] [class~="border-stone-200"],
+.storefront-theme[data-theme="dark"] [class~="border-stone-250"],
+.storefront-theme[data-theme="dark"] [class~="border-stone-300"],
+.storefront-theme[data-theme="dark"] [class~="border-champagne-100"],
+.storefront-theme[data-theme="dark"] [class~="border-champagne-100/40"],
+.storefront-theme[data-theme="dark"] [class~="border-champagne-100/50"],
+.storefront-theme[data-theme="dark"] [class~="border-champagne-105"],
+.storefront-theme[data-theme="dark"] [class~="border-champagne-150"] {
+  border-color: var(--theme-border);
+}
+
+.storefront-theme[data-theme="dark"] [class~="border-champagne-200"],
+.storefront-theme[data-theme="dark"] [class~="border-champagne-200/70"] {
+  border-color: var(--theme-border-gold);
+}
+
+.storefront-theme[data-theme="dark"] [class~="border-stone-900"] {
+  border-color: var(--theme-gold-soft);
+}
+
+.storefront-theme[data-theme="dark"] [class~="divide-stone-105"],
+.storefront-theme[data-theme="dark"] [class~="divide-[#EFEAE4]"] {
+  border-color: var(--theme-border);
+}
+
+.storefront-theme[data-theme="dark"] [class~="border-emerald-100"],
+.storefront-theme[data-theme="dark"] [class~="border-emerald-200"] {
+  border-color: rgba(129, 214, 176, 0.35);
+}
+
+.storefront-theme[data-theme="dark"] [class~="border-rose-100"],
+.storefront-theme[data-theme="dark"] [class~="border-rose-200"] {
+  border-color: rgba(240, 167, 167, 0.35);
+}
+
+.storefront-theme[data-theme="dark"] [class~="border-amber-200"],
+.storefront-theme[data-theme="dark"] [class~="border-amber-200/50"],
+.storefront-theme[data-theme="dark"] [class~="border-amber-200/60"],
+.storefront-theme[data-theme="dark"] [class~="border-amber-300"] {
+  border-color: rgba(234, 203, 124, 0.35);
+}
+
+.storefront-theme[data-theme="dark"] [class~="border-sky-200"] {
+  border-color: rgba(142, 202, 230, 0.35);
+}
+
+.storefront-theme[data-theme="dark"] [class~="border-blue-200"] {
+  border-color: rgba(157, 187, 232, 0.35);
+}
+
+.storefront-theme[data-theme="dark"] [class~="border-orange-200"] {
+  border-color: rgba(240, 178, 122, 0.35);
+}
+
+/* Text */
+.storefront-theme[data-theme="dark"] [class~="text-stone-950"],
+.storefront-theme[data-theme="dark"] [class~="text-stone-900"],
+.storefront-theme[data-theme="dark"] [class~="text-stone-850"],
+.storefront-theme[data-theme="dark"] [class~="text-stone-800"],
+.storefront-theme[data-theme="dark"] [class~="text-stone-700"],
+.storefront-theme[data-theme="dark"] [class~="text-[#302820]"] {
+  color: var(--theme-ivory);
+}
+
+.storefront-theme[data-theme="dark"] [class~="text-stone-600"],
+.storefront-theme[data-theme="dark"] [class~="text-stone-550"],
+.storefront-theme[data-theme="dark"] [class~="text-stone-500"] {
+  color: var(--theme-muted);
+}
+
+.storefront-theme[data-theme="dark"] [class~="text-stone-450"],
+.storefront-theme[data-theme="dark"] [class~="text-stone-440"],
+.storefront-theme[data-theme="dark"] [class~="text-stone-405"],
+.storefront-theme[data-theme="dark"] [class~="text-stone-400"] {
+  color: var(--theme-subtle);
+}
+
+.storefront-theme[data-theme="dark"] [class~="text-champagne-700"],
+.storefront-theme[data-theme="dark"] [class~="text-champagne-600"],
+.storefront-theme[data-theme="dark"] [class~="text-[#7A5C27]"] {
+  color: var(--theme-gold-bright);
+}
+
+.storefront-theme[data-theme="dark"] [class~="text-champagne-100"] {
+  color: #f1e0be;
+}
+
+.storefront-theme[data-theme="dark"] [class~="text-burgundy"] {
+  color: var(--theme-rose);
+}
+
+.storefront-theme[data-theme="dark"] [class~="text-emerald-500"],
+.storefront-theme[data-theme="dark"] [class~="text-emerald-600"],
+.storefront-theme[data-theme="dark"] [class~="text-emerald-700"],
+.storefront-theme[data-theme="dark"] [class~="text-emerald-800"],
+.storefront-theme[data-theme="dark"] [class~="text-green-600"] {
+  color: var(--theme-success);
+}
+
+.storefront-theme[data-theme="dark"] [class~="text-rose-400"],
+.storefront-theme[data-theme="dark"] [class~="text-rose-500"],
+.storefront-theme[data-theme="dark"] [class~="text-rose-600"],
+.storefront-theme[data-theme="dark"] [class~="text-rose-700"] {
+  color: var(--theme-danger);
+}
+
+.storefront-theme[data-theme="dark"] [class~="text-amber-600"],
+.storefront-theme[data-theme="dark"] [class~="text-amber-700"],
+.storefront-theme[data-theme="dark"] [class~="text-amber-800"],
+.storefront-theme[data-theme="dark"] [class~="text-amber-900"] {
+  color: var(--theme-warning);
+}
+
+.storefront-theme[data-theme="dark"] [class~="text-orange-400"],
+.storefront-theme[data-theme="dark"] [class~="text-orange-600"],
+.storefront-theme[data-theme="dark"] [class~="text-orange-700"] {
+  color: #f0b27a;
+}
+
+.storefront-theme[data-theme="dark"] [class~="text-sky-700"] {
+  color: #8ecae6;
+}
+
+.storefront-theme[data-theme="dark"] [class~="text-blue-700"] {
+  color: #9dbbe8;
+}
+
+/* Gold panels keep their brand surface; use deep charcoal for readable text. */
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-500"][class~="text-white"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-400"][class~="text-white"],
+.storefront-theme[data-theme="dark"] [class~="bg-[#B7934F]"][class~="text-white"],
+.storefront-theme[data-theme="dark"] [class~="bg-[#C5A059]"][class~="text-white"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-500"][class~="text-stone-905"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-500"][class~="text-stone-950"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-500"][class~="text-stone-900"] {
+  color: #1b1511;
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-500"][class~="text-white"] [class~="text-white/80"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-500"][class~="text-white"] [class~="text-white/70"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-500"][class~="text-white"] [class~="text-white/55"] {
+  color: rgba(27, 21, 17, 0.76);
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-500"][class~="text-white"] [class~="placeholder-white/60"]::placeholder {
+  color: rgba(27, 21, 17, 0.62);
+}
+
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-500"][class~="text-white"] [class~="border-white/40"],
+.storefront-theme[data-theme="dark"] [class~="bg-champagne-500"][class~="text-white"] [class~="border-white/60"] {
+  border-color: rgba(27, 21, 17, 0.35);
+}
+
+/* Hover and focus states */
+.storefront-theme[data-theme="dark"] [class~="hover:text-stone-950"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:text-stone-900"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:text-stone-800"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:text-stone-700"]:hover {
+  color: var(--theme-ivory);
+}
+
+.storefront-theme[data-theme="dark"] [class~="hover:text-stone-600"]:hover {
+  color: var(--theme-muted);
+}
+
+.storefront-theme[data-theme="dark"] [class~="hover:bg-white"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:bg-white/60"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:bg-white/70"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:bg-white/90"]:hover {
+  background-color: var(--theme-surface-raised);
+}
+
+.storefront-theme[data-theme="dark"] [class~="hover:bg-stone-50"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:bg-stone-100"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:bg-stone-200"]:hover {
+  background-color: var(--theme-surface-raised);
+}
+
+.storefront-theme[data-theme="dark"] [class~="hover:bg-stone-900"]:hover {
+  background-color: #2b231d;
+}
+
+.storefront-theme[data-theme="dark"] [class~="hover:bg-champagne-50"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:bg-champagne-50/30"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:bg-champagne-50/50"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:bg-champagne-50/60"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:bg-champagne-100"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:bg-luxe-pink-50/20"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:bg-[#FFF9F8]"]:hover {
+  background-color: var(--theme-surface-warm);
+}
+
+.storefront-theme[data-theme="dark"] [class~="hover:bg-rose-50"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:bg-rose-100"]:hover {
+  background-color: #2d191d;
+}
+
+.storefront-theme[data-theme="dark"] [class~="hover:bg-emerald-100"]:hover {
+  background-color: #142a22;
+}
+
+.storefront-theme[data-theme="dark"] [class~="hover:border-stone-900"]:hover {
+  border-color: var(--theme-gold-soft);
+}
+
+.storefront-theme[data-theme="dark"] [class~="hover:border-stone-300"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:border-stone-400"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:border-champagne-100"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:border-champagne-150"]:hover {
+  border-color: var(--theme-border-strong);
+}
+
+.storefront-theme[data-theme="dark"] [class~="hover:border-rose-200"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:border-rose-350"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:border-rose-400"]:hover {
+  border-color: rgba(240, 167, 167, 0.55);
+}
+
+.storefront-theme[data-theme="dark"] [class~="hover:border-emerald-300"]:hover {
+  border-color: rgba(129, 214, 176, 0.55);
+}
+
+.storefront-theme[data-theme="dark"] [class~="hover:border-amber-300"]:hover,
+.storefront-theme[data-theme="dark"] [class~="hover:border-amber-500"]:hover {
+  border-color: rgba(234, 203, 124, 0.55);
+}
+
+.storefront-theme[data-theme="dark"] [class~="focus-visible:ring-offset-2"]:focus-visible,
+.storefront-theme[data-theme="dark"] [class~="focus:ring-offset-2"]:focus {
+  --tw-ring-offset-color: var(--theme-bg);
+}
+
+/* Placeholders */
+.storefront-theme[data-theme="dark"] [class~="placeholder-stone-450"]::placeholder,
+.storefront-theme[data-theme="dark"] [class~="placeholder:text-stone-400"]::placeholder,
+.storefront-theme[data-theme="dark"] input::placeholder,
+.storefront-theme[data-theme="dark"] textarea::placeholder {
+  color: var(--theme-faint);
+}
+
+/* Theme toggle */
+.storefront-theme[data-theme="dark"] .theme-toggle {
+  border-color: var(--theme-border-strong);
+  background-color: var(--theme-surface-raised);
+  color: var(--theme-ivory-soft);
+}
+
+.storefront-theme[data-theme="dark"] .theme-toggle:hover {
+  border-color: var(--theme-gold-soft);
+  background-color: var(--theme-surface);
+  color: var(--theme-gold-bright);
+}
+
+/* Blog article body */
+.storefront-theme[data-theme="dark"] .blog-article-content :where(h2, h3, h4),
+.storefront-theme[data-theme="dark"] .blog-article-content strong {
+  color: var(--theme-ivory);
+}
+
+.storefront-theme[data-theme="dark"] .blog-article-content figcaption,
+.storefront-theme[data-theme="dark"] .blog-article-content blockquote {
+  color: var(--theme-muted);
+}
+
+.storefront-theme[data-theme="dark"] .blog-article-content a {
+  color: var(--theme-gold-bright);
+}
+
+.storefront-theme[data-theme="dark"] .blog-article-content thead th {
+  background-color: var(--theme-surface-raised);
+  color: var(--theme-ivory);
+}
+
+.storefront-theme[data-theme="dark"] .blog-article-content tbody tr:nth-child(even) {
+  background-color: #1b1613;
+}
+
+.storefront-theme[data-theme="dark"] .blog-article-content img {
+  background-color: #1b1613;
+}
+
+/* Responsive surface variants */
+@media (min-width: 640px) {
+  .storefront-theme[data-theme="dark"] [class~="sm:bg-white"],
+  .storefront-theme[data-theme="dark"] [class~="sm:bg-white/80"] {
+    background-color: var(--theme-surface);
+  }
+
+  .storefront-theme[data-theme="dark"] [class~="sm:border-champagne-100"],
+  .storefront-theme[data-theme="dark"] [class~="sm:border-champagne-105"],
+  .storefront-theme[data-theme="dark"] [class~="sm:border-champagne-150"] {
+    border-color: var(--theme-border);
+  }
+}
+
+/* Keep the desktop hero's intentional light text above the photo overlay. */
+@media (min-width: 1024px) {
+  .storefront-theme[data-theme="dark"] [class~="lg:text-white"] {
+    color: #ffffff;
+  }
+
+  .storefront-theme[data-theme="dark"] [class~="lg:text-white/85"] {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+

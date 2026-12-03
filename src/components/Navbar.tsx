@@ -4,6 +4,7 @@ import { CartItem, Product } from '../types';
 import { useTranslation, type Lang } from '../i18n';
 import { useCurrency, type CurrencyCode } from '../CurrencyContext';
 import SearchButton from './search/SearchButton';
+import ThemeToggle from './ThemeToggle';
 
 const SearchModal = lazy(() => import('./search/SearchModal'));
 
@@ -52,8 +53,8 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className={isHome ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center h-[80px] sm:flex sm:justify-between sm:items-center sm:h-20' : 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center h-20 md:flex md:justify-between md:items-center'}>
           
-          {/* Mobile menu button */}
-          <div className="flex shrink-0 items-center md:hidden">
+          {/* Mobile menu + theme controls */}
+          <div className="flex shrink-0 items-center gap-0.5 md:hidden">
             <button
               id="mobile-menu-toggle"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -62,6 +63,7 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
             >
               {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
+            {currentPage !== 'admin' && <ThemeToggle compact />}
           </div>
 
           {/* Luxury Brand Typography */}
@@ -230,6 +232,12 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
 
           {/* Cart + Language Switcher */}
           <div className={`flex shrink-0 items-center justify-self-end ${isHome ? 'gap-2 max-[419px]:gap-1 max-[359px]:gap-0' : 'space-x-2 max-[359px]:space-x-0'}`}>
+            {currentPage !== 'admin' && (
+              <div className="hidden md:block">
+                <ThemeToggle />
+              </div>
+            )}
+
             {/* Language Switcher */}
             <div className="relative hidden md:block">
               <button

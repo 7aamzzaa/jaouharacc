@@ -10,6 +10,8 @@ export const ar: Record<string, any> = {
     exploreAll: 'اكتشفي جميع المجموعات ←',
     exploreAllGifts: 'استكشاف جميع الهدايا',
     toggleMenu: 'القائمة',
+    switchToDark: 'التبديل إلى الوضع الداكن',
+    switchToLight: 'التبديل إلى الوضع الفاتح',
     viewBag: 'عرض حقيبة التسوق',
     brandLogo: 'ccjaouhara',
     switchLanguage: 'تغيير اللغة',

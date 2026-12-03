@@ -10,6 +10,8 @@ export const en: Record<string, any> = {
     exploreAll: 'Explore All Collections \u2192',
     exploreAllGifts: 'Explore All Gifts',
     toggleMenu: 'Toggle menu',
+    switchToDark: 'Switch to dark mode',
+    switchToLight: 'Switch to light mode',
     viewBag: 'View shopping bag',
     brandLogo: 'ccjaouhara',
     switchLanguage: 'Switch language',
