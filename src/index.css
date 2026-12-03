@@ -1161,19 +1161,6 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   color: var(--theme-faint);
 }
 
-/* Theme toggle */
-.storefront-theme[data-theme="dark"] .theme-toggle {
-  border-color: var(--theme-border-strong);
-  background-color: var(--theme-surface-raised);
-  color: var(--theme-ivory-soft);
-}
-
-.storefront-theme[data-theme="dark"] .theme-toggle:hover {
-  border-color: var(--theme-gold-soft);
-  background-color: var(--theme-surface);
-  color: var(--theme-gold-bright);
-}
-
 /* Blog article body */
 .storefront-theme[data-theme="dark"] .blog-article-content :where(h2, h3, h4),
 .storefront-theme[data-theme="dark"] .blog-article-content strong {

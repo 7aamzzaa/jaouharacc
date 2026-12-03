@@ -53,8 +53,8 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className={isHome ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center h-[80px] sm:flex sm:justify-between sm:items-center sm:h-20' : 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center h-20 md:flex md:justify-between md:items-center'}>
           
-          {/* Mobile menu + theme controls */}
-          <div className="flex shrink-0 items-center gap-0.5 md:hidden">
+          {/* Mobile menu */}
+          <div className="flex shrink-0 items-center gap-0.5 max-[359px]:gap-0 md:hidden">
             <button
               id="mobile-menu-toggle"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -63,7 +63,6 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
             >
               {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
-            {currentPage !== 'admin' && <ThemeToggle compact />}
           </div>
 
           {/* Luxury Brand Typography */}
@@ -234,7 +233,10 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
           <div className={`flex shrink-0 items-center justify-self-end ${isHome ? 'gap-2 max-[419px]:gap-1 max-[359px]:gap-0' : 'space-x-2 max-[359px]:space-x-0'}`}>
             {currentPage !== 'admin' && (
               <div className="hidden md:block">
-                <ThemeToggle />
+                <ThemeToggle
+                  className={`${mobileIconClass} ${mobileHoverClass}`}
+                  iconClassName={isHome ? 'w-6 h-6 sm:w-[22px] sm:h-[22px]' : ''}
+                />
               </div>
             )}
 
@@ -304,9 +306,18 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
               )}
             </div>
 
-          <button
+            {currentPage !== 'admin' && (
+              <div className={`md:hidden ${isHome ? 'order-2 sm:order-none' : ''}`}>
+                <ThemeToggle
+                  className={`${mobileIconClass} ${mobileHoverClass}`}
+                  iconClassName={isHome ? 'w-6 h-6 sm:w-[22px] sm:h-[22px]' : ''}
+                />
+              </div>
+            )}
+
+            <button
               onClick={() => onPageChange("wishlist")}
-              className={`cursor-pointer relative p-2 max-[419px]:p-1.5 max-[359px]:p-1 ${mobileIconClass} ${mobileHoverClass} transition-colors duration-300 focus:outline-hidden ${isHome ? 'order-2 sm:order-none' : ''}`}
+              className={`cursor-pointer relative p-2 max-[419px]:p-1.5 max-[359px]:p-1 hidden md:block ${mobileIconClass} ${mobileHoverClass} transition-colors duration-300 focus:outline-hidden ${isHome ? 'order-2 sm:order-none' : ''}`}
               aria-label={t('nav.wishlist')}
             >
               <Heart size={22} strokeWidth={1.5} className={isHome ? 'w-6 h-6 sm:w-[22px] sm:h-[22px]' : ''} />
