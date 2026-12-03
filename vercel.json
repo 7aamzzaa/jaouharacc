@@ -22,6 +22,10 @@
       "destination": "/api/sitemap"
     },
     {
+      "source": "/google-merchant-feed.xml",
+      "destination": "/api/google-merchant-feed"
+    },
+    {
       "source": "/blog/:slug",
       "destination": "/api/blog-page?slug=:slug"
     },

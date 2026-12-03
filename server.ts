@@ -51,6 +51,8 @@ import {
   rotateOrderAccessTokenHash
 } from './serverDB';
 import { Product, ProductVariant, Review, PublicReview, Order, PublicOrder, PublicOrderItem, PublicBlogArticle } from './src/types';
+import { getProductLocalizedFields } from './src/i18n/productTranslations';
+import { SITE_URL } from './src/config/site';
 import { collectOriginalImageUrls } from './src/telegram/orderMessage';
 import { redactedTelegramError } from './src/telegram/client';
 import {
@@ -1485,6 +1487,104 @@ app.post(
 // Stripe / online card payments are not offered by CCJAOUHARA (COD only).
 app.post('/api/checkout/create-session', (_req, res) => {
   res.status(404).json({ error: 'Stripe checkout is not available' });
+});
+
+const GOOGLE_MERCHANT_CATEGORY_BY_PRODUCT_CATEGORY: Record<string, string> = {
+  anklets: '189',
+  bracelets: '191',
+  earrings: '194',
+  jewelry_sets: '6463',
+  necklaces: '196',
+  rings: '200',
+};
+
+const MERCHANT_FEED_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function toHttpsUrl(value: string, baseUrl: string): string | null {
+  try {
+    const url = new URL(value, baseUrl);
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function isUnspecifiedMaterial(material: string): boolean {
+  return !material.trim() || /^\s*mati[eè]re\s+non\s+sp[eé]cifi[eé]e\s*$/i.test(material);
+}
+
+export function buildGoogleMerchantFeed(products: Product[]): { xml: string; itemCount: number; skippedCount: number } {
+  const items: string[] = [];
+
+  for (const product of products) {
+    // Only products with confirmed, tracked inventory may be offered as in stock.
+    if (product.inventory_policy === 'availability_to_confirm') continue;
+    if (!Number.isFinite(product.stock) || product.stock <= 0) continue;
+    if (!Number.isFinite(product.price) || product.price <= 0) continue;
+    if (typeof product.id !== 'string' || !product.id.trim()) continue;
+    if (typeof product.slug !== 'string' || !MERCHANT_FEED_SLUG_PATTERN.test(product.slug)) continue;
+
+    const googleCategory = GOOGLE_MERCHANT_CATEGORY_BY_PRODUCT_CATEGORY[product.category];
+    if (!googleCategory) continue;
+
+    const imageLink = Array.isArray(product.images) && product.images[0]
+      ? toHttpsUrl(product.images[0], SITE_URL)
+      : null;
+    if (!imageLink) continue;
+
+    const productLink = toHttpsUrl(`/product/${product.slug}`, SITE_URL);
+    if (!productLink) continue;
+
+    const localized = getProductLocalizedFields(product, 'fr');
+    const title = localized.name.trim();
+    const description = localized.description.trim();
+    if (!title || !description) continue;
+
+    const fields = [
+      `<g:id>${escapeXml(product.id.trim())}</g:id>`,
+      `<title>${escapeXml(title)}</title>`,
+      `<description>${escapeXml(description)}</description>`,
+      `<link>${escapeXml(productLink)}</link>`,
+      `<g:image_link>${escapeXml(imageLink)}</g:image_link>`,
+      `<g:price>${escapeXml(product.price.toFixed(2))} MAD</g:price>`,
+      '<g:availability>in_stock</g:availability>',
+      '<g:brand>CCJAOUHARA</g:brand>',
+      '<g:condition>new</g:condition>',
+      `<g:google_product_category>${escapeXml(googleCategory)}</g:google_product_category>`,
+      '<g:identifier_exists>no</g:identifier_exists>',
+    ];
+
+    const material = localized.material.trim();
+    if (!isUnspecifiedMaterial(material)) {
+      fields.push(`<g:material>${escapeXml(material)}</g:material>`);
+    }
+
+    items.push(`    <item>\n      ${fields.join('\n      ')}\n    </item>`);
+  }
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">\n  <channel>\n    <title>CCJAOUHARA - Produits</title>\n    <link>${escapeXml(SITE_URL)}</link>\n    <description>Flux produit CCJAOUHARA</description>\n${items.join('\n')}\n  </channel>\n</rss>\n`;
+
+  return { xml, itemCount: items.length, skippedCount: products.length - items.length };
+}
+
+app.get(['/google-merchant-feed.xml', '/api/google-merchant-feed'], async (_req, res) => {
+  try {
+    // Strict mode prevents an outage or missing configuration from turning
+    // into a stale feed served from data/products.json or defaultProducts.
+    const products = await getProducts({ requireSupabase: true });
+    const { xml, itemCount, skippedCount } = buildGoogleMerchantFeed(products);
+
+    if (skippedCount > 0) {
+      console.info(`[GMC Feed] Emitted ${itemCount} items and skipped ${skippedCount} ineligible products.`);
+    }
+
+    res.set('Content-Type', 'application/xml; charset=utf-8');
+    res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.send(xml);
+  } catch (error) {
+    console.error('[GMC Feed] Live product database unavailable:', error);
+    res.status(503).set('Cache-Control', 'no-store').type('text/plain').send('Product feed temporarily unavailable');
+  }
 });
 
 app.get(['/sitemap.xml', '/api/sitemap'], async (_req, res) => {

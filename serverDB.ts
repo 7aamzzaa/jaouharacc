@@ -170,20 +170,31 @@ export function getSupabaseClient() {
 // Products DB Access Handlers
 // ------------------------------------------------------------------------
 
-export async function getProducts(): Promise<Product[]> {
+export interface GetProductsOptions {
+  /**
+   * Feed and other authoritative reads must not silently serve the local
+   * fallback when Supabase is unavailable. When true, configuration or query
+   * failures are surfaced to the caller instead of falling back to disk.
+   */
+  requireSupabase?: boolean;
+}
+
+export async function getProducts(options: GetProductsOptions = {}): Promise<Product[]> {
   if (isSupabaseConnected && supabase) {
     try {
       const { data, error } = await supabase
         .from('products')
         .select('*')
         .order('id', { ascending: true });
-      if (!error && data) {
-        return data as Product[];
-      }
-      console.warn('[DB] Supabase product query protocol failed. Retrying with local disk backup.', error);
+      if (error) throw error;
+      if (!data) throw new Error('Supabase product query returned no data');
+      return data as Product[];
     } catch (err) {
-      console.warn('[DB] Supabase products fetch error:', err);
+      if (options.requireSupabase) throw err;
+      console.warn('[DB] Supabase products fetch error. Retrying with local disk backup.', err);
     }
+  } else if (options.requireSupabase) {
+    throw new Error('Supabase product database is not configured');
   }
 
   // Fallback DB Load
