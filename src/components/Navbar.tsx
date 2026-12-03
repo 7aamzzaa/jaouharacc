@@ -51,10 +51,10 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
       }
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className={isHome ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center h-[80px] sm:flex sm:justify-between sm:items-center sm:h-20' : 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center h-20 md:flex md:justify-between md:items-center'}>
+        <div className={isHome ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center h-[80px] xl:flex xl:justify-between xl:items-center xl:h-20' : 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center h-20 xl:flex xl:justify-between xl:items-center'}>
           
           {/* Mobile menu */}
-          <div className="flex shrink-0 items-center gap-0.5 max-[359px]:gap-0 md:hidden">
+          <div className="flex shrink-0 items-center gap-0.5 max-[359px]:gap-0 xl:hidden">
             <button
               id="mobile-menu-toggle"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -66,13 +66,13 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
           </div>
 
           {/* Luxury Brand Typography */}
-          <div className={`${isHome ? 'justify-self-center sm:mt-0 sm:flex sm:flex-none' : 'flex-1 flex md:flex-none'} justify-center md:justify-start`}>
+          <div className={`${isHome ? 'justify-self-center sm:mt-0 sm:flex sm:flex-none' : 'flex-1 flex xl:flex-none'} justify-center xl:justify-start`}>
             <button
               onClick={() => {
                 onPageChange('home');
                 setMobileMenuOpen(false);
               }}
-              className={`cursor-pointer group flex flex-col items-center ${isHome ? 'sm:items-start' : 'md:items-start'} focus:outline-hidden`}
+              className="cursor-pointer group flex flex-col items-center xl:items-start focus:outline-hidden"
               id="brand-logo-btn"
             >
               <img
@@ -91,7 +91,7 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
           </div>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden md:flex space-x-10 items-center">
+          <nav className="hidden xl:flex space-x-6 min-[1440px]:space-x-10 items-center">
             <button
               onClick={() => onPageChange('home')}
               className={`cursor-pointer text-[11px] tracking-[0.25em] uppercase transition-colors duration-300 font-medium ${
@@ -232,7 +232,7 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
           {/* Cart + Language Switcher */}
           <div className={`flex shrink-0 items-center justify-self-end ${isHome ? 'gap-2 max-[419px]:gap-1 max-[359px]:gap-0' : 'space-x-2 max-[359px]:space-x-0'}`}>
             {currentPage !== 'admin' && (
-              <div className="hidden md:block">
+              <div className="hidden xl:block">
                 <ThemeToggle
                   className={`${mobileIconClass} ${mobileHoverClass}`}
                   iconClassName={isHome ? 'w-6 h-6 sm:w-[22px] sm:h-[22px]' : ''}
@@ -241,7 +241,7 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
             )}
 
             {/* Language Switcher */}
-            <div className="relative hidden md:block">
+            <div className="relative hidden xl:block">
               <button
                 onClick={() => setLangOpen(!langOpen)}
                 className={`cursor-pointer p-2 ${mobileIconClass} ${mobileHoverClass} transition-colors duration-300 focus:outline-hidden flex items-center gap-1`}
@@ -274,7 +274,7 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
             </div>
 
             {/* Currency Switcher */}
-            <div className="relative hidden md:block">
+            <div className="relative hidden xl:block">
               <button
                 onClick={() => setCurrOpen(!currOpen)}
                 className={`cursor-pointer p-2 ${mobileIconClass} ${mobileHoverClass} transition-colors duration-300 focus:outline-hidden flex items-center gap-1`}
@@ -307,7 +307,7 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
             </div>
 
             {currentPage !== 'admin' && (
-              <div className={`md:hidden ${isHome ? 'order-2 sm:order-none' : ''}`}>
+              <div className={`xl:hidden ${isHome ? 'order-2 sm:order-none' : ''}`}>
                 <ThemeToggle
                   className={`${mobileIconClass} ${mobileHoverClass}`}
                   iconClassName={isHome ? 'w-6 h-6 sm:w-[22px] sm:h-[22px]' : ''}
@@ -350,7 +350,7 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
 
       {/* Mobile Menu Slide */}
       {mobileMenuOpen && (
-        <div id="mobile-nav-panel" className="md:hidden bg-white border-b border-champagne-105 px-4 pt-2 pb-6 space-y-2 shadow-lg max-h-[85vh] overflow-y-auto">
+        <div id="mobile-nav-panel" className="xl:hidden bg-white border-b border-champagne-105 px-4 pt-2 pb-6 space-y-2 shadow-lg max-h-[85vh] overflow-y-auto">
           <button
             onClick={() => {
               onPageChange('home');
