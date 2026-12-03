@@ -1532,7 +1532,7 @@ export function buildGoogleMerchantFeed(products: Product[]): { xml: string; ite
       : null;
     if (!imageLink) continue;
 
-    const productLink = toHttpsUrl(`/product/${product.slug}`, SITE_URL);
+    const productLink = toHttpsUrl(`/product/${product.slug}?lang=fr`, SITE_URL);
     if (!productLink) continue;
 
     const localized = getProductLocalizedFields(product, 'fr');

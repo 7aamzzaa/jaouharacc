@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from '../i18n';
 import { Calendar, ArrowLeft, ArrowRight, Link, Check, Clock } from 'lucide-react';
 import { staticBlogArticles } from '../data/staticBlogArticles';
-import { blogCanonicalUrl } from '../blog/seo';
 
 interface BlogArticleProps {
   slug: string;
@@ -32,23 +31,6 @@ function upsertMeta(attribute: 'name' | 'property', key: string, content: string
   return () => meta.remove();
 }
 
-function upsertCanonical(href: string): () => void {
-  const existing = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-  if (existing) {
-    const previous = existing.getAttribute('href');
-    existing.setAttribute('href', href);
-    return () => {
-      if (previous === null) existing.removeAttribute('href');
-      else existing.setAttribute('href', previous);
-    };
-  }
-  const link = document.createElement('link');
-  link.rel = 'canonical';
-  link.href = href;
-  document.head.appendChild(link);
-  return () => link.remove();
-}
-
 export default function BlogArticle({ slug, onPageChange }: BlogArticleProps) {
   const [copied, setCopied] = useState(false);
   const { t, dir, lang } = useTranslation();
@@ -63,17 +45,14 @@ export default function BlogArticle({ slug, onPageChange }: BlogArticleProps) {
 
     const title = post.seoTitle || post.title;
     const description = post.metaDescription || post.excerpt;
-    const canonical = blogCanonicalUrl(post.slug);
     const image = post.coverImageUrl ? new URL(post.coverImageUrl, window.location.origin).href : '';
     const ogTitle = post.ogTitle || post.title;
     const ogDescription = post.ogDescription || description;
 
-    let restoreCanonical: () => void = () => {};
     const restores = [
       upsertMeta('name', 'description', description),
       upsertMeta('property', 'og:title', ogTitle),
       upsertMeta('property', 'og:description', ogDescription),
-      upsertMeta('property', 'og:url', canonical),
       upsertMeta('property', 'og:type', 'article'),
       upsertMeta('name', 'twitter:card', 'summary_large_image'),
       upsertMeta('name', 'twitter:title', ogTitle),
@@ -83,7 +62,6 @@ export default function BlogArticle({ slug, onPageChange }: BlogArticleProps) {
       restores.push(upsertMeta('property', 'og:image', image));
       restores.push(upsertMeta('name', 'twitter:image', image));
     }
-    restoreCanonical = upsertCanonical(canonical);
 
     // Run after the language provider's title effect so the article title wins.
     const titleTimer = window.setTimeout(() => {
@@ -93,7 +71,6 @@ export default function BlogArticle({ slug, onPageChange }: BlogArticleProps) {
     return () => {
       window.clearTimeout(titleTimer);
       restores.forEach((restore) => restore());
-      restoreCanonical();
     };
   }, [post, lang]);
 

@@ -1,6 +1,15 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
-export type Lang = 'en' | 'fr' | 'ar';
+import {
+  DEFAULT_LANG,
+  isLang,
+  readLangFromSearch,
+  withLangParam,
+  type Lang,
+} from './languageUrl';
+
+export type { Lang } from './languageUrl';
 
 export type TranslationDict = Record<string, any>;
 
@@ -20,32 +29,25 @@ function getNestedValue(obj: TranslationDict, path: string): string | undefined 
   }, obj);
 }
 
-function detectCountryByTimezone(): 'MA' | 'FR' | 'OTHER' {
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz === 'Africa/Casablanca' || tz === 'Africa/El_Aaiun') return 'MA';
-    if (tz === 'Europe/Paris') return 'FR';
-  } catch {}
-  return 'OTHER';
-}
-
-function detectDefaultLang(): Lang {
-  const country = detectCountryByTimezone();
-  if (country === 'MA') return 'ar';
-  if (country === 'FR') return 'fr';
-  return 'en';
-}
-
 const STORAGE_KEY = 'ccjaouhara_lang_v2';
 
 try { localStorage.removeItem('ccjaouhara_lang'); } catch {}
 
 function loadInitialLang(): Lang {
+  if (typeof window !== 'undefined') {
+    const urlLang = readLangFromSearch(window.location.search);
+    if (urlLang) {
+      try { localStorage.setItem(STORAGE_KEY, urlLang); } catch {}
+      return urlLang;
+    }
+  }
+
   try {
-    const stored = localStorage.getItem(STORAGE_KEY) as Lang | null;
-    if (stored === 'en' || stored === 'fr' || stored === 'ar') return stored;
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (isLang(stored)) return stored;
   } catch {}
-  return detectDefaultLang();
+
+  return DEFAULT_LANG;
 }
 
 const loaders: Record<Lang, () => Promise<TranslationDict>> = {
@@ -68,30 +70,77 @@ const dictCache: Record<Lang, TranslationDict | null> = {
 export function TranslationProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(initialLang);
   const [dict, setDict] = useState<TranslationDict | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const requestedLangRef = useRef<Lang>(initialLang);
 
   useEffect(() => {
     initialLoadPromise.then(d => {
       dictCache[initialLang] = d;
-      setDict(d);
+      if (requestedLangRef.current === initialLang) setDict(d);
     }).catch(() => {
       dictCache[initialLang] = {};
+      if (requestedLangRef.current === initialLang) setDict({});
+    });
+  }, []);
+
+  const applyLang = useCallback((newLang: Lang) => {
+    requestedLangRef.current = newLang;
+    try { localStorage.setItem(STORAGE_KEY, newLang); } catch {}
+
+    const cached = dictCache[newLang];
+    if (cached) {
+      setLangState(newLang);
+      setDict(cached);
+      return;
+    }
+
+    loaders[newLang]().then(d => {
+      dictCache[newLang] = d;
+      if (requestedLangRef.current !== newLang) return;
+      setLangState(newLang);
+      setDict(d);
+    }).catch(() => {
+      dictCache[newLang] = {};
+      if (requestedLangRef.current !== newLang) return;
+      setLangState(newLang);
       setDict({});
     });
   }, []);
 
-  const setLang = (newLang: Lang) => {
-    try { localStorage.setItem(STORAGE_KEY, newLang); } catch {}
-    if (dictCache[newLang]) {
-      setLangState(newLang);
-      setDict(dictCache[newLang]);
-    } else {
-      loaders[newLang]().then(d => {
-        dictCache[newLang] = d;
-        setLangState(newLang);
-        setDict(d);
-      });
+  const setLang = useCallback((newLang: Lang) => {
+    applyLang(newLang);
+
+    const nextUrl = withLangParam(location.pathname, location.search, location.hash, newLang);
+    const currentUrl = `${location.pathname}${location.search}${location.hash}`;
+    if (nextUrl !== currentUrl) {
+      navigate(nextUrl, { replace: true });
     }
-  };
+  }, [applyLang, location.hash, location.pathname, location.search, navigate]);
+
+  // URL is authoritative. A missing lang keeps the requested language and
+  // normalizes non-default languages back into the URL so refresh/share works.
+  useEffect(() => {
+    const urlLang = readLangFromSearch(location.search);
+    const currentUrl = `${location.pathname}${location.search}${location.hash}`;
+
+    if (urlLang) {
+      if (urlLang !== requestedLangRef.current) applyLang(urlLang);
+      if (urlLang !== lang) return;
+
+      const nextUrl = withLangParam(location.pathname, location.search, location.hash, urlLang);
+      if (nextUrl !== currentUrl) navigate(nextUrl, { replace: true });
+      return;
+    }
+
+    const nextUrl = withLangParam(
+      location.pathname,
+      location.search,
+      location.hash,
+      requestedLangRef.current,
+    );
+    if (nextUrl !== currentUrl) navigate(nextUrl, { replace: true });
+  }, [applyLang, lang, location.hash, location.pathname, location.search, navigate]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -101,26 +150,6 @@ export function TranslationProvider({ children }: { children: ReactNode }) {
       lang === 'fr' ? 'ccjaouhara | Bijouterie Fine de Luxe' :
       'ccjaouhara | Fine Jewelry'
     );
-    const baseUrl = window.location.origin + window.location.pathname;
-    const languages: Lang[] = ['en', 'fr', 'ar'];
-    languages.forEach((l) => {
-      let el = document.querySelector(`link[hreflang="${l}"]`) as HTMLLinkElement | null;
-      if (!el) {
-        el = document.createElement('link');
-        el.rel = 'alternate';
-        el.hreflang = l;
-        document.head.appendChild(el);
-      }
-      el.href = `${baseUrl}?lang=${l}`;
-    });
-    let xDefault = document.querySelector('link[hreflang="x-default"]') as HTMLLinkElement | null;
-    if (!xDefault) {
-      xDefault = document.createElement('link');
-      xDefault.rel = 'alternate';
-      xDefault.hreflang = 'x-default';
-      document.head.appendChild(xDefault);
-    }
-    xDefault.href = `${baseUrl}?lang=${detectDefaultLang()}`;
   }, [lang]);
 
   const t = (key: string, params?: Record<string, string | number>): any => {
