@@ -1524,6 +1524,9 @@ export function buildGoogleMerchantFeed(products: Product[]): { xml: string; ite
     if (typeof product.id !== 'string' || !product.id.trim()) continue;
     if (typeof product.slug !== 'string' || !MERCHANT_FEED_SLUG_PATTERN.test(product.slug)) continue;
 
+    // Packs are excluded from the staged Google Merchant feed until eligibility is reviewed.
+    if (product.category === 'packs') continue;
+
     const googleCategory = GOOGLE_MERCHANT_CATEGORY_BY_PRODUCT_CATEGORY[product.category];
     if (!googleCategory) continue;
 

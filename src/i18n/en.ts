@@ -23,6 +23,7 @@ export const en: Record<string, any> = {
       anklets: { name: 'Anklets', desc: 'Double-layered and delicate figaro links' },
       necklaces: { name: 'Necklaces', desc: 'Royal crown-set pendants and chokers' },
       jewelry_sets: { name: 'Jewelry Sets', desc: 'Artisanal heirloom collections and bridal sets' },
+      packs: { name: 'Packs & Offers', desc: 'Packs combining multiple products' },
     },
   },
 

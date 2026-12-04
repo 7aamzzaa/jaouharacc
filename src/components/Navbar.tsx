@@ -1,4 +1,4 @@
-import { ShoppingBag, Menu, X, ChevronDown, CircleDot, Sparkles, Heart, Crown, Gem, Circle, Globe } from 'lucide-react';
+import { ShoppingBag, Menu, X, ChevronDown, CircleDot, Sparkles, Heart, Crown, Gem, Circle, Globe, Package } from 'lucide-react';
 import { useState, lazy, Suspense } from 'react';
 import { CartItem, Product } from '../types';
 import { useTranslation, type Lang } from '../i18n';
@@ -39,8 +39,8 @@ export default function Navbar({ currentPage, onPageChange, cart, wishlist, onOp
     { code: 'ar', label: 'AR' },
   ];
 
-  const categoryIds = ['bracelets', 'rings', 'earrings', 'anklets', 'necklaces', 'jewelry_sets'] as const;
-  const categoryIcons: Record<string, typeof CircleDot> = { bracelets: CircleDot, rings: Circle, earrings: Sparkles, anklets: Heart, necklaces: Crown, jewelry_sets: Gem };
+  const categoryIds = ['bracelets', 'rings', 'earrings', 'anklets', 'necklaces', 'jewelry_sets', 'packs'] as const;
+  const categoryIcons: Record<string, React.ComponentType<{size?: number}>> = { bracelets: CircleDot, rings: Circle, earrings: Sparkles, anklets: Heart, necklaces: Crown, jewelry_sets: Gem, packs: Package };
 
   return (
     <header
