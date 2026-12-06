@@ -12,6 +12,7 @@ import MobileBottomNav from './components/MobileBottomNav';
 import ToastContainer, { showToast } from './components/ToastContainer';
 import { useRouteSeo } from './seo';
 import { trackAddToCart } from './analytics/ga4';
+import { trackMetaAddToCart } from './analytics/metaPixel';
 import { useRouteTracking } from './analytics/useRouteTracking';
 import CookieConsentBanner from './components/CookieConsentBanner';
 import { getProductLocalizedFields } from './i18n/productTranslations';
@@ -160,6 +161,12 @@ export default function App() {
         variantId: selectedVariant?.id,
         variantLabel: variantLabel || undefined,
         quantity: trackedQuantity,
+      });
+      trackMetaAddToCart({
+        id: product.id,
+        quantity: trackedQuantity,
+        value: product.price * trackedQuantity,
+        variantId: selectedVariant?.id,
       });
     }
 

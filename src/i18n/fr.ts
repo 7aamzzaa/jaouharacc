@@ -1227,13 +1227,15 @@ noReviews: 'Aucun avis pour le moment. Soyez le premier à partager votre expér
   cookie: {
     banner: {
       title: 'Votre vie privée, votre choix',
-      desc: 'Le stockage essentiel permet au site de fonctionner. Avec votre autorisation seulement, Google Analytics nous aide à comprendre les visites, les vues de produits et les ajouts au panier. Aucun pixel publicitaire n\'est utilisé.',
-      accept: 'Accepter les analyses',
-      reject: 'Refuser le suivi facultatif',
+      desc: 'Le stockage essentiel permet au site de fonctionner. Avec votre autorisation seulement, Google Analytics mesure les visites, et les dispositifs facultatifs Meta Pixel et Conversions API mesurent les visites et les commandes à des fins publicitaires. Vous pouvez tout accepter, tout refuser ou choisir chaque catégorie.',
+      accept: 'Tout accepter',
+      reject: 'Tout refuser',
       preferences: 'Préférences',
       essential: 'Stockage essentiel (toujours actif)',
       analytics: 'Analyses',
       analyticsDesc: 'Nous aide à mesurer les visites, les vues de produits et les ajouts au panier. N\'inclut jamais votre nom, votre adresse e-mail, votre téléphone, votre adresse, les numéros de commande ni les détails du paiement.',
+      marketing: 'Marketing et publicité',
+      marketingDesc: 'Autorise le Meta Pixel et la Conversions API de Meta à mesurer les visites, les vues de produits, les ajouts au panier et les commandes envoyées afin d\'améliorer notre publicité. Meta reçoit des données limitées de commande et d\'appareil uniquement après votre accord ; les notes de commande et les détails de paiement ne sont jamais transmis.',
       save: 'Enregistrer les choix',
       close: 'Fermer',
       privacy: 'Lire la politique de confidentialité',
@@ -1247,7 +1249,7 @@ noReviews: 'Aucun avis pour le moment. Soyez le premier à partager votre expér
       desc: `Comment CCJAOUHARA traite les données des commandes, messages, abonnements, avis, du stockage du navigateur et des analyses facultatives, et comment formuler une demande de confidentialité.`,
     },
     title: `Politique de confidentialité`,
-    intro: `Cette politique explique comment CCJAOUHARA, activité exploitée personnellement par le responsable de traitement HAMZA CHRIFI à Agadir, au Maroc, traite les informations via https://www.ccjaouhara.com. CCJAOUHARA n'est pas présentée comme une société immatriculée. Elle couvre la boutique, le formulaire de contact, la newsletter, les avis, le stockage essentiel du navigateur et Google Analytics facultatif. Pour toute question ou demande relative à la confidentialité, écrivez à help.ccjaouhara@outlook.com.`,
+    intro: `Cette politique explique comment CCJAOUHARA, activité exploitée personnellement par le responsable de traitement HAMZA CHRIFI à Agadir, au Maroc, traite les informations via https://www.ccjaouhara.com. CCJAOUHARA n'est pas présentée comme une société immatriculée. Elle couvre la boutique, le formulaire de contact, la newsletter, les avis, le stockage essentiel du navigateur, Google Analytics facultatif et la mesure publicitaire facultative de Meta. Pour toute question ou demande relative à la confidentialité, écrivez à help.ccjaouhara@outlook.com.`,
     contactEmail: `help.ccjaouhara@outlook.com`,
     contactLink: `Nous écrire au sujet de la confidentialité`,
     sections: {
@@ -1284,24 +1286,24 @@ noReviews: 'Aucun avis pour le moment. Soyez le premier à partager votre expér
         body: `Votre navigateur conserve le panier, la liste de souhaits, la langue, la devise, les produits récemment consultés et votre choix de consentement dans localStorage pour assurer le fonctionnement du site. Il s'agit d'un stockage essentiel ou de préférence, qui ne nécessite pas le consentement aux analyses. Les administrateurs reçoivent un cookie de session lors de la connexion à l'administration.`,
       },
       analytics: {
-        title: `Google Analytics facultatif`,
-        body: `Uniquement après votre consentement, nous utilisons Google Analytics 4 (identifiant de mesure G-CDFRLYK1W3) pour comprendre l'utilisation du site. Dans cette première phase, nous envoyons les événements page_view, view_item et add_to_cart. Les chemins de page sont nettoyés, les paramètres de requête de paiement, de commande et d'assistance sont supprimés et les pages d'administration sont exclues. Nous n'envoyons pas d'événements d'achat, de noms de clients, d'adresses e-mail, de numéros de téléphone, d'adresses de livraison, de numéros de commande ni de détails de paiement à Google Analytics. Le stockage publicitaire, les données publicitaires et la personnalisation restent refusés, et aucun pixel publicitaire n'est installé.`,
+        title: `Analyses et mesure publicitaire facultatives`,
+        body: `Uniquement après votre consentement, nous utilisons Google Analytics 4 (identifiant de mesure G-CDFRLYK1W3) pour comprendre l'utilisation du site. Nous envoyons les événements page_view, view_item et add_to_cart. Les chemins de page sont nettoyés, les paramètres de requête de paiement, de commande et d'assistance sont supprimés et les pages d'administration sont exclues. Nous n'envoyons pas de noms de clients, d'adresses e-mail, de numéros de téléphone, d'adresses de livraison, de notes de commande ni de détails de paiement à Google Analytics. Le stockage publicitaire, les données publicitaires et la personnalisation restent refusés par défaut. Séparément, et uniquement si vous acceptez le marketing, nous utilisons le Meta Pixel et la Conversions API de Meta pour mesurer les visites, les vues de produits, les ajouts au panier et un événement personnalisé OrderPlaced. Meta reçoit le total de la commande, la devise, les identifiants de produits, les quantités et des données de correspondance limitées telles que l'e-mail, le téléphone, la ville et le pays hachés, ainsi que des cookies d'attribution et des données techniques comme l'adresse IP et l'agent utilisateur. Meta exige le hachage des champs de correspondance. Nous ne transmettons jamais à Meta les notes de commande, les mots de passe, les détails de l'adresse de livraison au niveau de la rue ni les détails de paiement.`,
       },
       cookies: {
         title: `Cookies et consentement`,
-        body: `Le stockage essentiel est utilisé sans consentement pour le panier, la liste de souhaits, la langue, la devise, les produits récemment consultés et l'enregistrement du consentement. Si vous acceptez les analyses, Google Analytics peut déposer des cookies _ga et associés. Si vous refusez ou retirez votre consentement, nous supprimons le script GA, effaçons les commandes GA en attente, supprimons les cookies GA et arrêtons les événements d'analyse futurs. Les événements déjà envoyés à Google ne peuvent pas être rappelés. La durée de vie des cookies GA est définie par Google ; notre enregistrement de consentement reste dans localStorage jusqu'à ce que vous le modifiiez ou effaciez.`,
+        body: `Le stockage essentiel est utilisé sans consentement pour le panier, la liste de souhaits, la langue, la devise, les produits récemment consultés et l'enregistrement du consentement. Si vous acceptez les analyses, Google Analytics peut déposer des cookies _ga et associés. Si vous acceptez le marketing, Meta peut déposer les cookies d'attribution _fbp et _fbc. Si vous refusez ou retirez un consentement, nous révoquons le consentement de suivi concerné, arrêtons les événements associés et supprimons les cookies correspondants lorsque cela est techniquement possible ; les événements déjà envoyés ne peuvent pas être rappelés. La durée de vie des cookies GA est définie par Google et celle des cookies Meta par Meta ; notre enregistrement de consentement reste dans localStorage jusqu'à ce que vous le modifiiez ou effaciez.`,
       },
       providers: {
         title: `Prestataires de services`,
-        body: `Les prestataires susceptibles de traiter des informations sont : Google (Google Analytics 4 et diffusion des polices), Supabase (stockage de données pour les commandes, messages, abonnés, avis et enregistrements associés), Telegram (notifications internes des commandes en paiement à la livraison) et notre hébergeur (diffusion du site et de l'API, et journaux opérationnels). Aucun prestataire de paiement en ligne n'est utilisé : le paiement s'effectue uniquement à la livraison. Nous n'utilisons pas ces informations à des fins publicitaires et ne vendons pas d'informations personnelles.`,
+        body: `Les prestataires susceptibles de traiter des informations sont : Google (Google Analytics 4 et diffusion des polices), Meta Platforms (Meta Pixel et Conversions API pour la mesure publicitaire, uniquement avec consentement marketing), Supabase (stockage de données pour les commandes, messages, abonnés, avis et enregistrements associés), Telegram (notifications internes des commandes en paiement à la livraison) et notre hébergeur (diffusion du site et de l'API, et journaux opérationnels). Aucun prestataire de paiement en ligne n'est utilisé : le paiement s'effectue uniquement à la livraison. Nous ne vendons pas d'informations personnelles.`,
       },
       choices: {
         title: `Vos choix`,
-        body: `Vous pouvez accepter ou refuser les analyses dans la bannière de cookies. Vous pouvez modifier ou retirer votre choix à tout moment via les paramètres de cookies dans le pied de page. Refuser les analyses n'affecte pas la navigation, le panier, le paiement, les commandes, les messages de contact ni les avis.`,
+        body: `Vous pouvez tout accepter, tout refuser ou choisir séparément les analyses et le marketing dans la bannière de cookies. Vous pouvez modifier ou retirer l'un ou l'autre choix à tout moment via les paramètres de cookies dans le pied de page. Refuser les analyses ou le marketing n'affecte pas la navigation, le panier, le paiement, les commandes, les messages de contact ni les avis.`,
       },
       rights: {
         title: `Demandes de confidentialité`,
-        body: `Vous pouvez nous contacter pour demander quelles informations nous détenons, corriger ou supprimer une information, demander l'arrêt d'un usage particulier ou retirer votre consentement aux analyses. Envoyez votre demande à help.ccjaouhara@outlook.com. Nous pourrions avoir besoin de vérifier que la demande vous concerne. Nous examinerons les demandes et y répondrons, mais cette politique ne promet aucun résultat ni délai légal spécifique.`,
+        body: `Vous pouvez nous contacter pour demander quelles informations nous détenons, corriger ou supprimer une information, demander l'arrêt d'un usage particulier ou retirer votre consentement aux analyses ou au marketing. Envoyez votre demande à help.ccjaouhara@outlook.com. Nous pourrions avoir besoin de vérifier que la demande vous concerne. Nous examinerons les demandes et y répondrons, mais cette politique ne promet aucun résultat ni délai légal spécifique.`,
       },
       law0908: {
         title: `Exigences restantes au titre de la loi 09-08`,

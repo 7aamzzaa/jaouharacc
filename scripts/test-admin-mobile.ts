@@ -52,7 +52,11 @@ assert.match(appSource, /<Route path="\/admin" element=\{<AdminDashboardEntry/);
 assert.ok(!appSource.includes('<Route path="/admin" element={<AdminDashboard '), 'desktop dashboard must be reached through the entry wrapper only');
 
 // Storefront chrome is suppressed only in the mobile admin shell.
-assert.match(appSource, /useAdminShellMode\(currentPage === 'admin'\)/);
+// The shell hook receives the existing `isAdminRoute` boolean, which is derived
+// from the same `currentPage === 'admin'` condition. Production behaviour is
+// unchanged; this assertion was stale relative to origin/main.
+assert.match(appSource, /const isAdminRoute = currentPage === 'admin';/);
+assert.match(appSource, /useAdminShellMode\(isAdminRoute\)/);
 assert.match(appSource, /!isMobileAdminShell && <Marquee/);
 assert.match(appSource, /\{!isMobileAdminShell && \([\s\S]*?<Suspense[\s\S]*?<Navbar/);
 assert.match(appSource, /!isMobileAdminShell && isCartOpen/);
@@ -219,7 +223,16 @@ assert.equal(vercel.hasOwnProperty('functions'), true);
 assert.equal(vercel.schedules['telegram-order-notifications'].path, '/api/telegram/process-outbox');
 assert.equal(vercel.schedules['telegram-order-notifications'].schedule, '*/15 * * * *');
 const rewriteSources = vercel.rewrites.map((rewrite: any) => rewrite.source);
-assert.deepEqual(rewriteSources.slice(0, 4), ['/sitemap.xml', '/blog/:slug', '/api/:path*', '/admin']);
+// Matches the production rewrite order on origin/main, including the merchant
+// feed that was added after this assertion was first written.
+assert.deepEqual(rewriteSources, [
+  '/sitemap.xml',
+  '/google-merchant-feed.xml',
+  '/blog/:slug',
+  '/api/:path*',
+  '/admin',
+  '/((?!api/).*)',
+]);
 assert.equal(vercel.rewrites.find((rewrite: any) => rewrite.source === '/admin').destination, '/admin.html');
 assert.equal(vercel.rewrites.at(-1).destination, '/index.html');
 assert.match(serverSource, /app\.get\('\/admin', async \(req, res, next\) => \{/);

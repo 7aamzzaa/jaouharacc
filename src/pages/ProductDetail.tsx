@@ -13,6 +13,12 @@ import { getDefaultVariant, getMaxQuantity, getVariantById, isAvailabilityToConf
 import { useCurrency } from '../CurrencyContext';
 import { createCodOrderIdempotencyKey, hasRequiredCodFields, submitCodOrder } from '../utils/orderSubmission';
 import { trackViewItem } from '../analytics/ga4';
+import {
+  stableMetaEventId,
+  trackMetaInitiateCheckout,
+  trackMetaOrderPlaced,
+  trackMetaViewContent,
+} from '../analytics/metaPixel';
 
 const FAQAccordion = lazy(() => import('../components/FAQAccordion'));
 const ShareModal = lazy(() => import('../components/ShareModal'));
@@ -107,6 +113,7 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
   const codSubmittingRef = useRef(false);
   const codFormRef = useRef<HTMLFormElement | null>(null);
   const codNameInputRef = useRef<HTMLInputElement | null>(null);
+  const metaCheckoutIntentRef = useRef(false);
 
   // Independent checkout language. Typed field values live in separate state,
   // so changing this never clears customer input or product selections.
@@ -291,6 +298,11 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
       price: product.price,
       variantId: selectedVariant?.id,
       variantLabel: selectedVariantLabel || undefined,
+    });
+    trackMetaViewContent({
+      id: product.id,
+      value: product.price,
+      variantId: selectedVariant?.id,
     });
   }, [product, localizedProduct.name, selectedVariant?.id, selectedVariantLabel]);
 
@@ -551,6 +563,29 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
     }, 3000);
   };
 
+  // Fires once when the customer genuinely starts the direct-buy checkout
+  // (first focus inside the inline form). The stable event ID also suppresses
+  // duplicate emissions from React re-renders or StrictMode.
+  const trackDirectCheckoutIntent = () => {
+    if (metaCheckoutIntentRef.current) return;
+    metaCheckoutIntentRef.current = true;
+    const checkoutQuantity = Math.max(1, quantity);
+    trackMetaInitiateCheckout({
+      contents: [{
+        id: selectedVariant?.id || product.id,
+        quantity: checkoutQuantity,
+        item_price: product.price,
+      }],
+      value: product.price * checkoutQuantity,
+      numItems: checkoutQuantity,
+      eventId: stableMetaEventId('initiatecheckout', [
+        'product',
+        product.id,
+        selectedVariant?.id || 'default',
+      ]),
+    });
+  };
+
   // Direct COD submission from the product page. The shared helper reuses the
   // Cart contract, so prices, stock, idempotency, tokens and Telegram enqueue
   // remain server-authoritative. The global cart is deliberately untouched.
@@ -612,6 +647,19 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
       });
 
       codIdempotencyRef.current = '';
+      if (result.createdNewOrder) {
+        trackMetaOrderPlaced({
+          orderId: result.orderId,
+          value: result.total,
+          contents: result.items.map((item) => ({
+            id: item.product_id,
+            quantity: item.quantity,
+            item_price: item.price,
+          })),
+          numItems: result.items.reduce((sum, item) => sum + item.quantity, 0),
+          status: result.status,
+        });
+      }
       onPageChange('order-confirmation', { orderId: result.orderId });
     } catch (err: any) {
       if (err?.message) {
@@ -1054,6 +1102,7 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
             dir={formLang === 'ar' ? 'rtl' : 'ltr'}
             lang={formLang}
             onSubmit={handleCodSubmit}
+            onFocusCapture={trackDirectCheckoutIntent}
             data-testid="direct-cod-form"
             className="rounded-xl border border-champagne-200 bg-[#FFFDFB] p-4 sm:p-6 shadow-[0_18px_50px_-30px_rgba(120,85,25,0.45)] space-y-5 max-lg:order-6"
           >

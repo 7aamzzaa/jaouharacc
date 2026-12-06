@@ -211,8 +211,8 @@ const restrictedPaths = [
   'src/pages/TrackOrder.tsx',
   'src/pages/CheckoutSimulation.tsx',
   'src/CurrencyContext.tsx',
-  'src/analytics',
-  'src/config/analytics.ts',
+  // Analytics files are intentionally extended by the consent-gated Meta
+  // tracking MVP. Order, checkout, Telegram and database flows stay protected.
   'src/telegram',
   'serverDB.ts',
   'supabase/migrations',

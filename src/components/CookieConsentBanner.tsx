@@ -7,7 +7,9 @@ import {
 } from '../config/analytics';
 import {
   activateAnalytics,
+  activateMarketing,
   deactivateAnalytics,
+  deactivateMarketing,
   readConsentChoice,
   saveConsentChoice,
 } from '../analytics/consent';
@@ -19,17 +21,24 @@ export default function CookieConsentBanner() {
   const [analyticsEnabled, setAnalyticsEnabled] = useState(
     () => readConsentChoice()?.analytics ?? false
   );
+  const [marketingEnabled, setMarketingEnabled] = useState(
+    () => readConsentChoice()?.marketing ?? false
+  );
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const choice = readConsentChoice();
     if (choice?.analytics) activateAnalytics();
     else deactivateAnalytics();
+    if (choice?.marketing) activateMarketing();
+    else deactivateMarketing();
   }, []);
 
   useEffect(() => {
     const openPreferences = () => {
-      setAnalyticsEnabled(readConsentChoice()?.analytics ?? false);
+      const choice = readConsentChoice();
+      setAnalyticsEnabled(choice?.analytics ?? false);
+      setMarketingEnabled(choice?.marketing ?? false);
       setPreferencesOpen(true);
     };
     window.addEventListener(OPEN_COOKIE_SETTINGS_EVENT, openPreferences);
@@ -49,9 +58,10 @@ export default function CookieConsentBanner() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [preferencesOpen]);
 
-  const commit = (analytics: boolean) => {
-    saveConsentChoice(analytics);
+  const commit = (analytics: boolean, marketing: boolean) => {
+    saveConsentChoice(analytics, marketing);
     setAnalyticsEnabled(analytics);
+    setMarketingEnabled(marketing);
     setHasChoice(true);
     setPreferencesOpen(false);
   };
@@ -92,7 +102,7 @@ export default function CookieConsentBanner() {
             <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
               <button
                 type="button"
-                onClick={() => commit(false)}
+                onClick={() => commit(false, false)}
                 className="cursor-pointer rounded-sm border border-stone-200 px-4 py-3 font-sans text-[10px] font-semibold uppercase tracking-widest text-stone-600 transition-colors hover:border-stone-900 hover:text-stone-900 focus:outline-2 focus:outline-offset-2 focus:outline-champagne-500"
               >
                 {t('cookie.banner.reject')}
@@ -100,7 +110,8 @@ export default function CookieConsentBanner() {
               <button
                 type="button"
                 onClick={() => {
-                  setAnalyticsEnabled(false);
+                  setAnalyticsEnabled(readConsentChoice()?.analytics ?? false);
+                  setMarketingEnabled(readConsentChoice()?.marketing ?? false);
                   setPreferencesOpen(true);
                 }}
                 className="cursor-pointer rounded-sm border border-stone-200 px-4 py-3 font-sans text-[10px] font-semibold uppercase tracking-widest text-stone-600 transition-colors hover:border-stone-900 hover:text-stone-900 focus:outline-2 focus:outline-offset-2 focus:outline-champagne-500"
@@ -109,7 +120,7 @@ export default function CookieConsentBanner() {
               </button>
               <button
                 type="button"
-                onClick={() => commit(true)}
+                onClick={() => commit(true, true)}
                 className="cursor-pointer rounded-sm bg-stone-900 px-5 py-3 font-sans text-[10px] font-semibold uppercase tracking-widest text-white transition-colors hover:bg-champagne-600 focus:outline-2 focus:outline-offset-2 focus:outline-champagne-500"
               >
                 {t('cookie.banner.accept')}
@@ -179,6 +190,21 @@ export default function CookieConsentBanner() {
                   {t('cookie.banner.analyticsDesc')}
                 </span>
               </label>
+
+              <label className="block cursor-pointer rounded-sm border border-stone-100 p-4 transition-colors hover:border-champagne-150">
+                <div className="flex items-start justify-between gap-4">
+                  <span className="font-sans text-xs font-semibold text-stone-800">{t('cookie.banner.marketing')}</span>
+                  <input
+                    type="checkbox"
+                    checked={marketingEnabled}
+                    onChange={(event) => setMarketingEnabled(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-champagne-600"
+                  />
+                </div>
+                <span className="mt-2 block font-sans text-[11px] leading-relaxed text-stone-500">
+                  {t('cookie.banner.marketingDesc')}
+                </span>
+              </label>
             </div>
 
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -191,7 +217,7 @@ export default function CookieConsentBanner() {
               </button>
               <button
                 type="button"
-                onClick={() => commit(analyticsEnabled)}
+                onClick={() => commit(analyticsEnabled, marketingEnabled)}
                 className="cursor-pointer rounded-sm bg-stone-900 px-5 py-3 font-sans text-[10px] font-semibold uppercase tracking-widest text-white transition-colors hover:bg-champagne-600"
               >
                 {t('cookie.banner.save')}

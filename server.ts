@@ -62,6 +62,13 @@ import {
   SupabaseLike
 } from './src/telegram/outbox';
 import { BlogValidationError, normalizeBlogInput } from './serverBlogValidation';
+import {
+  buildOrderPlacedEvent,
+  readMetaCapiConfig,
+  sanitizeAttributionCookie,
+  sanitizeIp,
+  sendMetaEvent,
+} from './src/meta/capi';
 
 import { staticBlogArticles } from './src/data/staticBlogArticles';
 import {
@@ -96,6 +103,29 @@ function lookupIdempotency(key: string): string | null {
     return null;
   }
   return entry.orderId;
+}
+
+// Meta requires a website source URL. Accept only a same-site referrer so a
+// caller cannot inject arbitrary URLs into the Conversions API payload.
+function resolveMetaEventSourceUrl(req: express.Request): string {
+  const referer = req.get('referer') || '';
+  if (referer) {
+    try {
+      const parsed = new URL(referer);
+      const allowedHosts = new Set([
+        'www.ccjaouhara.com',
+        'ccjaouhara.com',
+        'localhost',
+        '127.0.0.1',
+      ]);
+      if (allowedHosts.has(parsed.hostname)) {
+        return `${parsed.origin}${parsed.pathname}`.slice(0, 400);
+      }
+    } catch {
+      // Ignore malformed referrers and fall back to the canonical store URL.
+    }
+  }
+  return `${SITE_URL}/`;
 }
 
 // ------------------------------------------------------------------------
@@ -1048,6 +1078,37 @@ app.post('/api/orders', rateLimit(20, 15 * 60 * 1000, 'orders-create'), async (r
       } catch (err) {
         // Notification enqueue is never allowed to affect a committed order.
         console.warn(`[Telegram] Failed to enqueue notification for ${created.id}:`, redactedTelegramError(err));
+      }
+    }
+
+    // Best-effort Meta Conversions API event. It runs only for a genuinely new,
+    // already-persisted order, requires explicit marketing consent, and is
+    // awaited with a short timeout because serverless work cannot be relied on
+    // after the response. Any failure is logged and ignored.
+    if (createdNewOrder) {
+      try {
+        const marketingConsent = req.body?.marketing_consent === true;
+        const metaConfig = readMetaCapiConfig(process.env);
+        if (marketingConsent && metaConfig.enabled) {
+          const event = buildOrderPlacedEvent({
+            order: created,
+            fbp: sanitizeAttributionCookie(req.body?.fbp),
+            fbc: sanitizeAttributionCookie(req.body?.fbc),
+            clientIpAddress: sanitizeIp(req.get('x-forwarded-for') || req.ip || ''),
+            clientUserAgent: req.get('user-agent') || '',
+            eventSourceUrl: resolveMetaEventSourceUrl(req),
+          });
+          const result = await sendMetaEvent(metaConfig, event, { timeoutMs: 2500 });
+          if (!result.ok && !result.skipped) {
+            console.warn(
+              `[Meta CAPI] OrderPlaced delivery failed for ${created.id}: ${result.error || 'unknown error'}`
+            );
+          }
+        }
+      } catch (err: any) {
+        console.warn(
+          `[Meta CAPI] OrderPlaced integration error for ${created.id}: ${err?.message || 'unknown error'}`
+        );
       }
     }
 

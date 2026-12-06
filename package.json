@@ -18,6 +18,7 @@
     "test:product-checkout": "tsx scripts/test-product-checkout.ts",
     "test:admin-mobile": "tsx scripts/test-admin-mobile.ts",
     "test:blog": "tsx scripts/test-blog-manager.ts",
+    "test:meta": "tsx scripts/test-meta-tracking.ts",
     "db:recover-products": "tsx scripts/recover-products.ts",
     "db:migrate": "supabase db push",
     "db:migrate:data": "tsx scripts/migrate-to-supabase.ts"

@@ -6,11 +6,13 @@ import {
   OPEN_COOKIE_SETTINGS_EVENT,
   ensureGtagStub,
 } from '../config/analytics';
+import { deactivateMetaPixel, initMetaPixel } from './metaPixel';
 
 let analyticsRequested = false;
 
 export interface ConsentChoice {
   analytics: boolean;
+  marketing: boolean;
   updatedAt: string;
 }
 
@@ -22,6 +24,9 @@ export function readConsentChoice(): ConsentChoice | null {
     if (typeof parsed.analytics !== 'boolean') return null;
     return {
       analytics: parsed.analytics,
+      // Legacy records (stored before marketing consent existed) must default
+      // to denied and never inherit the analytics decision.
+      marketing: parsed.marketing === true,
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
     };
   } catch {
@@ -31,6 +36,10 @@ export function readConsentChoice(): ConsentChoice | null {
 
 export function hasAnalyticsConsent(): boolean {
   return readConsentChoice()?.analytics === true;
+}
+
+export function hasMarketingConsent(): boolean {
+  return readConsentChoice()?.marketing === true;
 }
 
 function deleteGaCookie(name: string): void {
@@ -88,10 +97,22 @@ export function deactivateAnalytics(): void {
   analyticsRequested = false;
 }
 
-export function saveConsentChoice(analytics: boolean): void {
+// Marketing consent is independent from analytics. It gates the Meta Pixel
+// and, on the server, the Conversions API. Nothing Meta-related loads before
+// this consent is explicitly granted.
+export function activateMarketing(): void {
+  initMetaPixel();
+}
+
+export function deactivateMarketing(): void {
+  deactivateMetaPixel();
+}
+
+export function saveConsentChoice(analytics: boolean, marketing: boolean = false): void {
   const previous = readConsentChoice();
   const choice: ConsentChoice = {
     analytics,
+    marketing,
     updatedAt: new Date().toISOString(),
   };
 
@@ -104,8 +125,13 @@ export function saveConsentChoice(analytics: boolean): void {
   if (analytics) activateAnalytics();
   else deactivateAnalytics();
 
-  if (!previous || previous.analytics !== analytics) {
-    window.dispatchEvent(new CustomEvent(CONSENT_CHANGED_EVENT, { detail: { analytics } }));
+  if (marketing) activateMarketing();
+  else deactivateMarketing();
+
+  if (!previous || previous.analytics !== analytics || previous.marketing !== marketing) {
+    window.dispatchEvent(
+      new CustomEvent(CONSENT_CHANGED_EVENT, { detail: { analytics, marketing } })
+    );
   }
 }
 

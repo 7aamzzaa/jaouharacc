@@ -1,10 +1,16 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Trash2, ShoppingBag, ArrowLeft, ArrowRight, ShieldCheck, RefreshCw, Minus, Plus } from 'lucide-react';
 import { CartItem } from '../types';
 import { createCodOrderIdempotencyKey, hasRequiredCodFields, submitCodOrder } from '../utils/orderSubmission';
 import { useTranslation } from '../i18n';
 import { getVariantLabelFromFields } from '../i18n/variantLabels';
 import { useCurrency } from '../CurrencyContext';
+import { CONSENT_CHANGED_EVENT } from '../config/analytics';
+import {
+  stableMetaEventId,
+  trackMetaInitiateCheckout,
+  trackMetaOrderPlaced,
+} from '../analytics/metaPixel';
 
 interface CartProps {
   cart: CartItem[];
@@ -36,6 +42,34 @@ export default function Cart({ cart, onUpdateQuantity, onRemoveItem, onPageChang
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const shippingCharge = 0; // shipping is free by business rule
   const grandTotal = subtotal + shippingCharge;
+
+  // The cart page is the checkout start. Emit one InitiateCheckout per cart
+  // signature. A stable event ID suppresses duplicates from rerenders and
+  // StrictMode; a consent-change listener covers a late marketing opt-in.
+  useEffect(() => {
+    const sendInitiateCheckout = () => {
+      if (cart.length === 0) return;
+      trackMetaInitiateCheckout({
+        contents: cart.map((item) => ({
+          id: item.variant_id || item.product_id,
+          quantity: item.quantity,
+          item_price: item.price,
+        })),
+        value: grandTotal,
+        numItems: cart.reduce((sum, item) => sum + item.quantity, 0),
+        eventId: stableMetaEventId('initiatecheckout', [
+          'cart',
+          ...cart.map((item) => `${item.id}x${item.quantity}`),
+        ]),
+      });
+    };
+
+    sendInitiateCheckout();
+    window.addEventListener(CONSENT_CHANGED_EVENT, sendInitiateCheckout);
+    return () => window.removeEventListener(CONSENT_CHANGED_EVENT, sendInitiateCheckout);
+    // Intentionally scoped to the mounted cart page; one event per checkout visit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Submit order directly to database
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
@@ -96,6 +130,20 @@ export default function Cart({ cart, onUpdateQuantity, onRemoveItem, onPageChang
         requestFailed: t('cart.errorInit'),
         invalidResponse: t('cart.invalidOrderResponse')
       });
+
+      if (result.createdNewOrder) {
+        trackMetaOrderPlaced({
+          orderId: result.orderId,
+          value: result.total,
+          contents: result.items.map((item) => ({
+            id: item.product_id,
+            quantity: item.quantity,
+            item_price: item.price,
+          })),
+          numItems: result.items.reduce((sum, item) => sum + item.quantity, 0),
+          status: result.status,
+        });
+      }
 
       onClearCart();
       onPageChange('order-confirmation', { orderId: result.orderId });

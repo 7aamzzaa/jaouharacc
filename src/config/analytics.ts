@@ -6,6 +6,22 @@ export const GA4_EVENTS = {
   addToCart: 'add_to_cart',
 } as const;
 
+// Meta Pixel (browser). The public dataset ID is not a secret; it is only
+// loaded after the customer grants the independent marketing consent.
+const metaEnv = ((import.meta as any).env || {}) as Record<string, string | undefined>;
+export const META_PIXEL_ID = String(metaEnv.VITE_META_PIXEL_ID || '').trim();
+export const META_PIXEL_ENABLED = ['1', 'true'].includes(
+  String(metaEnv.VITE_META_PIXEL_ENABLED || '').trim().toLowerCase()
+);
+export const META_SCRIPT_ID = 'ccjaouhara-meta-pixel';
+export const META_EVENTS = {
+  pageView: 'PageView',
+  viewContent: 'ViewContent',
+  addToCart: 'AddToCart',
+  initiateCheckout: 'InitiateCheckout',
+  orderPlaced: 'OrderPlaced',
+} as const;
+
 export const CONSENT_STORAGE_KEY = 'ccjaouhara_cookie_consent_v1';
 export const CONSENT_CHANGED_EVENT = 'ccjaouhara:consent-changed';
 export const OPEN_COOKIE_SETTINGS_EVENT = 'ccjaouhara:open-cookie-settings';
@@ -15,6 +31,8 @@ declare global {
   interface Window {
     dataLayer: unknown[];
     gtag: (...args: unknown[]) => void;
+    fbq?: (...args: any[]) => void;
+    _fbq?: unknown;
   }
 }
 

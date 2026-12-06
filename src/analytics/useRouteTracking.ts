@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { CONSENT_CHANGED_EVENT } from '../config/analytics';
 import { SITE_URL } from '../config/site';
 import { trackPageView } from './ga4';
+import { isMetaTrackingAllowed, trackMetaPageView } from './metaPixel';
 
 const EXCLUDED_PATH_PREFIXES = ['/admin'];
 const ALLOWED_QUERY_KEYS: Record<string, string[]> = {
@@ -43,40 +44,55 @@ function sanitizeReferrer(referrer: string): string {
 
 export function useRouteTracking(): void {
   const location = useLocation();
-  const lastSentRef = useRef<string | null>(null);
-  const currentRef = useRef({ path: '', referrer: '' });
+  const gaSentRef = useRef<string | null>(null);
+  const metaSentRef = useRef<string | null>(null);
+  const currentRef = useRef({ path: '' });
 
-  const sendCurrent = useCallback((force: boolean) => {
-    const { path, referrer } = currentRef.current;
+  const sendGa = useCallback((force: boolean) => {
+    const { path } = currentRef.current;
     if (!path) return;
-    if (!force && lastSentRef.current === path) return;
+    if (!force && gaSentRef.current === path) return;
 
-    lastSentRef.current = path;
-    trackPageView({ path, referrer });
+    gaSentRef.current = path;
+    trackPageView({ path, referrer: sanitizeReferrer(document.referrer) });
+  }, []);
+
+  const sendMeta = useCallback((force: boolean) => {
+    const { path } = currentRef.current;
+    if (!path) return;
+    if (!force && metaSentRef.current === path) return;
+    // The Pixel module rejects admin, order/track screens, sensitive query
+    // parameters and unsafe referrers. Never mark a page as sent while consent
+    // or configuration is off, so granting consent can still emit it once.
+    if (!isMetaTrackingAllowed()) return;
+
+    metaSentRef.current = path;
+    trackMetaPageView();
   }, []);
 
   useEffect(() => {
     const path = sanitizePath(location.pathname, location.search);
     if (!path) {
-      currentRef.current = { path: '', referrer: '' };
+      currentRef.current = { path: '' };
       return;
     }
 
-    currentRef.current = {
-      path,
-      referrer: sanitizeReferrer(document.referrer),
-    };
-    sendCurrent(false);
-  }, [location.pathname, location.search, sendCurrent]);
+    currentRef.current = { path };
+    sendGa(false);
+    sendMeta(false);
+  }, [location.pathname, location.search, sendGa, sendMeta]);
 
   useEffect(() => {
     const handleConsentChange = (event: Event) => {
-      const detail = (event as CustomEvent<{ analytics?: boolean }>).detail;
-      if (detail?.analytics === true) sendCurrent(true);
-      else lastSentRef.current = null;
+      const detail = (event as CustomEvent<{ analytics?: boolean; marketing?: boolean }>).detail;
+      if (detail?.analytics === true) sendGa(true);
+      else gaSentRef.current = null;
+
+      if (detail?.marketing === true) sendMeta(true);
+      else metaSentRef.current = null;
     };
 
     window.addEventListener(CONSENT_CHANGED_EVENT, handleConsentChange);
     return () => window.removeEventListener(CONSENT_CHANGED_EVENT, handleConsentChange);
-  }, [sendCurrent]);
+  }, [sendGa, sendMeta]);
 }
