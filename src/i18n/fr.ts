@@ -923,6 +923,14 @@ noReviews: 'Aucun avis pour le moment. Soyez le premier à partager votre expér
     averageRating: 'Note Moyenne',
     totalReviews: '{count} avis',
     customerReview: 'Avis Client',
+    carousel: {
+      exampleLabel: 'Avis d\'exemple — pas un témoignage réel',
+      previous: 'Avis précédent',
+      next: 'Avis suivant',
+      goToReview: 'Aller à l\'avis {index} sur {total}',
+      reviewOf: 'Avis {index} sur {total}',
+      ratingLabel: '{rating} sur 5 étoiles',
+    },
   },
 
   app: {

@@ -923,6 +923,14 @@ noReviews: 'لا توجد تقييمات بعد. كن أول من يشارك ت�
     averageRating: 'متوسط التقييم',
     totalReviews: '{count} تقييم',
     customerReview: 'تقييم العميل',
+    carousel: {
+      exampleLabel: 'تقييم تجريبي — ليس شهادة حقيقية',
+      previous: 'الرأي السابق',
+      next: 'الرأي التالي',
+      goToReview: 'الانتقال إلى الرأي {index} من {total}',
+      reviewOf: 'الرأي {index} من {total}',
+      ratingLabel: '{rating} من 5 نجوم',
+    },
   },
 
   app: {

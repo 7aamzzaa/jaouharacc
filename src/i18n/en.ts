@@ -923,6 +923,14 @@ noReviews: 'No reviews yet. Be the first to share your experience!',
     averageRating: 'Average Rating',
     totalReviews: '{count} review(s)',
     customerReview: 'Customer Review',
+    carousel: {
+      exampleLabel: 'Example review — not a real testimonial',
+      previous: 'Previous review',
+      next: 'Next review',
+      goToReview: 'Go to review {index} of {total}',
+      reviewOf: 'Review {index} of {total}',
+      ratingLabel: '{rating} out of 5 stars',
+    },
   },
 
   app: {

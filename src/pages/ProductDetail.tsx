@@ -3,6 +3,8 @@ import { Minus, Plus, ShoppingBag, Heart, Scale, RefreshCw, ArrowLeft, ArrowRigh
 import { Product, ProductVariant, PublicReview } from '../types';
 import ProductRating from '../components/ProductRating';
 import ProductCard from '../components/ProductCard';
+import ReviewCarousel from '../components/reviews/ReviewCarousel';
+import { resolveCarouselReviews, shouldShowCarousel } from '../data/reviewCarousel';
 import { useTranslation, type Lang } from '../i18n';
 import { en } from '../i18n/en';
 import { fr } from '../i18n/fr';
@@ -26,6 +28,12 @@ const TrustBadges = lazy(() => import('../components/TrustBadges'));
 const ReviewSummary = lazy(() => import('../components/reviews/ReviewSummary'));
 const ReviewList = lazy(() => import('../components/reviews/ReviewList'));
 const ReviewForm = lazy(() => import('../components/reviews/ReviewForm'));
+
+// Demo reviews are limited to development or an explicit preview build.
+// Production deployments keep this false, so the carousel stays hidden until
+// the product has authentic admin-approved reviews.
+const REVIEW_DEMO_MODE = import.meta.env.DEV
+  || String(import.meta.env.VITE_REVIEWS_DEMO_MODE || '').toLowerCase() === 'true';
 
 // Product-page-only DH display. The global CurrencyContext is intentionally
 // untouched so Home and other pages keep their existing price formatting.
@@ -121,21 +129,30 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
   const formLangTouchedRef = useRef(false);
 
   const [reviews, setReviews] = useState<PublicReview[]>([]);
-  const [loadingReviews, setLoadingReviews] = useState(false);
+  const [loadingReviews, setLoadingReviews] = useState(true);
+  const reviewsProductIdRef = useRef<string | null>(null);
+  const reviewRequestRef = useRef(0);
 
   const fetchReviews = useCallback(async () => {
     if (!product) return;
+    const requestId = ++reviewRequestRef.current;
+    if (reviewsProductIdRef.current !== product.id) {
+      reviewsProductIdRef.current = product.id;
+      setReviews([]);
+    }
     setLoadingReviews(true);
     try {
       const response = await fetch(`/api/reviews?product_id=${product.id}`);
       if (response.ok) {
         const data: PublicReview[] = await response.json();
-        setReviews(data);
+        if (requestId === reviewRequestRef.current) {
+          setReviews(Array.isArray(data) ? data : []);
+        }
       }
     } catch {
       // silently fail
     } finally {
-      setLoadingReviews(false);
+      if (requestId === reviewRequestRef.current) setLoadingReviews(false);
     }
   }, [product?.id]);
 
@@ -517,6 +534,19 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
       },
     };
   }, [product, localizedProduct, galleryImage, availabilityToConfirm]);
+
+  const reviewCarousel = useMemo(() => {
+    if (!product) return { reviews: [], isDemo: false };
+    return resolveCarouselReviews({
+      authenticReviews: reviews,
+      productId: product.id,
+      productName: localizedProduct.name || product.name,
+      productCategory: product.category,
+      lang,
+      demoEnabled: REVIEW_DEMO_MODE,
+      loading: loadingReviews,
+    });
+  }, [reviews, product, localizedProduct.name, lang, loadingReviews]);
 
   if (!product) {
     return (
@@ -997,6 +1027,15 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
               </button>
             </div>
           </div>
+
+          {shouldShowCarousel(reviewCarousel.reviews.length) && (
+            <div className="max-lg:order-2">
+              <ReviewCarousel
+                reviews={reviewCarousel.reviews}
+                isDemo={reviewCarousel.isDemo}
+              />
+            </div>
+          )}
 
           {/* Genuine availability + COD reassurance */}
           <div className="space-y-2 max-lg:order-3">

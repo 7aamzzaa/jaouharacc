@@ -12,6 +12,7 @@
     "lint": "tsc --noEmit",
     "test:admin": "tsx scripts/test-admin-orders.ts",
     "test:reviews": "tsx scripts/test-review-privacy.ts",
+    "test:review-carousel": "tsx scripts/test-review-carousel.ts",
     "test:checkout": "tsx scripts/test-checkout-safety.ts",
     "test:order-access": "tsx scripts/test-order-access.ts",
     "test:telegram": "tsx scripts/test-telegram-notifications.ts",
