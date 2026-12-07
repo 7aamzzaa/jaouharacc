@@ -924,7 +924,7 @@ noReviews: 'Aucun avis pour le moment. Soyez le premier à partager votre expér
     totalReviews: '{count} avis',
     customerReview: 'Avis Client',
     carousel: {
-      exampleLabel: 'Avis d\'exemple — pas un témoignage réel',
+      exampleLabel: 'Exemple fictif — pas un avis client',
       previous: 'Avis précédent',
       next: 'Avis suivant',
       goToReview: 'Aller à l\'avis {index} sur {total}',

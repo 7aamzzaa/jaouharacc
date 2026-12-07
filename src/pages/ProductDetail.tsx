@@ -4,7 +4,7 @@ import { Product, ProductVariant, PublicReview } from '../types';
 import ProductRating from '../components/ProductRating';
 import ProductCard from '../components/ProductCard';
 import ReviewCarousel from '../components/reviews/ReviewCarousel';
-import { resolveCarouselReviews, shouldShowCarousel } from '../data/reviewCarousel';
+import { isReviewDemoEnabled, resolveCarouselReviews, shouldShowCarousel } from '../data/reviewCarousel';
 import { useTranslation, type Lang } from '../i18n';
 import { en } from '../i18n/en';
 import { fr } from '../i18n/fr';
@@ -29,11 +29,10 @@ const ReviewSummary = lazy(() => import('../components/reviews/ReviewSummary'));
 const ReviewList = lazy(() => import('../components/reviews/ReviewList'));
 const ReviewForm = lazy(() => import('../components/reviews/ReviewForm'));
 
-// Demo reviews are limited to development or an explicit preview build.
-// Production deployments keep this false, so the carousel stays hidden until
-// the product has authentic admin-approved reviews.
-const REVIEW_DEMO_MODE = import.meta.env.DEV
-  || String(import.meta.env.VITE_REVIEWS_DEMO_MODE || '').toLowerCase() === 'true';
+// Clearly labeled illustrative reviews are public by default. An explicit
+// VITE_REVIEWS_DEMO_MODE=false remains the single opt-out switch.
+// Authentic admin-approved reviews always take precedence.
+const REVIEW_DEMO_MODE = isReviewDemoEnabled(import.meta.env.VITE_REVIEWS_DEMO_MODE);
 
 // Product-page-only DH display. The global CurrencyContext is intentionally
 // untouched so Home and other pages keep their existing price formatting.

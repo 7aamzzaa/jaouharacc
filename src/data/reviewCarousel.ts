@@ -9,8 +9,9 @@ import type { PublicReview } from '../types';
  * existing admin review moderation flow; no static storefront file or new
  * database schema is required.
  *
- * The demo examples below are a separate preview source. They are never
- * merged with authentic reviews, and the carousel labels them clearly.
+ * The illustrative examples below are a separate source. They are never
+ * merged with authentic reviews, never affect ratings, review totals, or
+ * structured data, and the carousel labels them clearly.
  */
 export interface CarouselReview {
   id: string;
@@ -592,6 +593,14 @@ function getDemoReviews(
   });
 }
 
+/**
+ * Illustrative examples are public by default and always labeled in the card.
+ * An explicit "false" value is the opt-out switch for deployments.
+ */
+export function isReviewDemoEnabled(value: string | undefined): boolean {
+  return String(value ?? 'true').trim().toLowerCase() !== 'false';
+}
+
 export function shouldShowCarousel(reviewCount: number): boolean {
   return reviewCount > 0;
 }
@@ -621,7 +630,7 @@ export function toCarouselReviews(reviews: PublicReview[]): CarouselReview[] {
 
 /**
  * Resolve the carousel from one source only. Authentic reviews always win;
- * demo content is used solely when the explicit preview mode is enabled.
+ * illustrative examples are used only when demo mode is enabled.
  */
 export function resolveCarouselReviews({
   authenticReviews,

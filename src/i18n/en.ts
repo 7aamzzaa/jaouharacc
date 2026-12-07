@@ -924,7 +924,7 @@ noReviews: 'No reviews yet. Be the first to share your experience!',
     totalReviews: '{count} review(s)',
     customerReview: 'Customer Review',
     carousel: {
-      exampleLabel: 'Example review — not a real testimonial',
+      exampleLabel: 'Illustrative example — not a customer review',
       previous: 'Previous review',
       next: 'Next review',
       goToReview: 'Go to review {index} of {total}',

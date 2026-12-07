@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { defaultProducts } from '../src/data/defaultProducts';
 import {
   hasCarouselNavigation,
+  isReviewDemoEnabled,
   resolveCarouselReviews,
   shouldShowCarousel,
 } from '../src/data/reviewCarousel';
@@ -162,6 +163,12 @@ for (const [count, ids] of Object.entries(distribution)) {
   }
 }
 assert.equal(hasCarouselNavigation(2), true, 'multiple reviews must expose navigation controls');
+assert.equal(isReviewDemoEnabled(undefined), true, 'examples must be enabled by default in production');
+assert.equal(isReviewDemoEnabled(''), true);
+assert.equal(isReviewDemoEnabled('true'), true);
+assert.equal(isReviewDemoEnabled('TRUE'), true);
+assert.equal(isReviewDemoEnabled('false'), false, 'explicit false must hide examples');
+assert.equal(isReviewDemoEnabled(' FALSE '), false);
 
 const stableProduct = defaultProducts.find((product) => (countsByProduct.get(product.id) ?? 0) > 0);
 assert.ok(stableProduct, 'catalog must contain at least one product with examples');
@@ -206,7 +213,7 @@ assert.equal(authenticResolution.reviews[0].id, authenticReview.id);
 assert.equal(authenticResolution.reviews[0].isDemo, false);
 assert.equal(authenticResolution.reviews[0].comment, authenticReview.comment);
 
-const productionResolution = resolveCarouselReviews({
+const disabledExamplesResolution = resolveCarouselReviews({
   authenticReviews: [],
   productId: authenticProduct.id,
   productName: authenticProduct.name,
@@ -215,9 +222,9 @@ const productionResolution = resolveCarouselReviews({
   demoEnabled: false,
   loading: false,
 });
-assert.equal(productionResolution.reviews.length, 0);
-assert.equal(productionResolution.isDemo, false);
-assert.equal(shouldShowCarousel(productionResolution.reviews.length), false);
+assert.equal(disabledExamplesResolution.reviews.length, 0);
+assert.equal(disabledExamplesResolution.isDemo, false);
+assert.equal(shouldShowCarousel(disabledExamplesResolution.reviews.length), false);
 
 const loadingResolution = resolveCarouselReviews({
   authenticReviews: [],
@@ -230,9 +237,14 @@ const loadingResolution = resolveCarouselReviews({
 });
 assert.equal(loadingResolution.reviews.length, 0, 'demo examples must not flash during loading');
 
-for (const dict of [en, fr, ar]) {
-  assert.equal(typeof dict.reviewsPage.carousel.exampleLabel, 'string');
-  assert.ok(dict.reviewsPage.carousel.exampleLabel.length > 0);
+const expectedExampleLabels: Record<Lang, string> = {
+  en: 'Illustrative example — not a customer review',
+  fr: 'Exemple fictif — pas un avis client',
+  ar: 'مثال توضيحي، ليس تقييماً حقيقياً',
+};
+for (const lang of LANGS) {
+  const dict = lang === 'en' ? en : lang === 'fr' ? fr : ar;
+  assert.equal(dict.reviewsPage.carousel.exampleLabel, expectedExampleLabels[lang]);
 }
 
 const reusedComments = [...commentOwners.entries()]
@@ -254,4 +266,4 @@ console.log(
     (lang) => `${lang}=${signaturesByLang.get(lang)?.size ?? 0}`,
   ).join(', ')}`,
 );
-console.log('[review-carousel] mocked tests passed: varied stable counts, unique localized examples, authentic precedence, production hiding');
+console.log('[review-carousel] mocked tests passed: varied stable counts, unique localized examples, authentic precedence, explicit demo opt-out');

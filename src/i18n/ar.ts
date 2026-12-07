@@ -924,7 +924,7 @@ noReviews: 'لا توجد تقييمات بعد. كن أول من يشارك ت�
     totalReviews: '{count} تقييم',
     customerReview: 'تقييم العميل',
     carousel: {
-      exampleLabel: 'تقييم تجريبي — ليس شهادة حقيقية',
+      exampleLabel: 'مثال توضيحي، ليس تقييماً حقيقياً',
       previous: 'الرأي السابق',
       next: 'الرأي التالي',
       goToReview: 'الانتقال إلى الرأي {index} من {total}',
