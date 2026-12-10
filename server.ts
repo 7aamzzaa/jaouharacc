@@ -465,7 +465,7 @@ app.get('/api/products/:id', async (req, res) => {
 });
 
 // Upsert product (Add / Edit) - Admin Area
-const VALID_PRODUCT_CATEGORIES = ['bracelets', 'rings', 'earrings', 'anklets', 'necklaces', 'jewelry_sets'];
+const VALID_PRODUCT_CATEGORIES = ['bracelets', 'rings', 'earrings', 'anklets', 'necklaces', 'jewelry_sets', 'packs'];
 
 const CYGNE_PRODUCT_ID = 'CCJ-NEC-CYGNE';
 const CYGNE_IMAGE_BASE = `/images/products/necklaces/${CYGNE_PRODUCT_ID}/`;

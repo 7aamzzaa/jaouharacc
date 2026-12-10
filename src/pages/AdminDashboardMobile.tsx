@@ -34,7 +34,7 @@ import {
 } from '../types';
 
 const STATUSES = ['pending', 'awaiting_availability', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const;
-const CATEGORIES = ['bracelets', 'rings', 'earrings', 'anklets', 'necklaces', 'jewelry_sets'] as const;
+const CATEGORIES = ['bracelets', 'rings', 'earrings', 'anklets', 'necklaces', 'jewelry_sets', 'packs'] as const;
 const DEFAULT_IMAGE =
   'https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&q=80&w=600';
 

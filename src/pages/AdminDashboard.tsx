@@ -724,7 +724,8 @@ export default function AdminDashboard({
       earrings: 0,
       anklets: 0,
       necklaces: 0,
-      jewelry_sets: 0
+      jewelry_sets: 0,
+      packs: 0
     };
     products.forEach((p) => {
       const cat = (p.category || '').toLowerCase();
@@ -999,7 +1000,8 @@ export default function AdminDashboard({
             { key: 'earrings', label: t('admin.catalog.earrings') },
             { key: 'anklets', label: t('admin.catalog.anklets') },
             { key: 'necklaces', label: t('admin.catalog.necklaces') },
-            { key: 'jewelry_sets', label: t('admin.catalog.jewelry_sets') }
+            { key: 'jewelry_sets', label: t('admin.catalog.jewelry_sets') },
+            { key: 'packs', label: t('admin.catalog.packs') }
           ].map((cat) => (
             <div key={cat.key} className="bg-white p-3.5 border border-champagne-100/40 rounded-md text-center shadow-2xs hover:border-champagne-300 transition-all duration-300">
               <span className="text-[10px] tracking-widest uppercase text-stone-400 font-sans block font-semibold">{cat.label}</span>
@@ -1124,6 +1126,7 @@ export default function AdminDashboard({
                   <option value="anklets">{t('admin.catalog.anklets')}</option>
                   <option value="necklaces">{t('admin.catalog.necklaces')}</option>
                   <option value="jewelry_sets">{t('admin.catalog.jewelry_sets')}</option>
+                  <option value="packs">{t('admin.catalog.packs')}</option>
                 </select>
               </div>
 
@@ -1513,8 +1516,9 @@ export default function AdminDashboard({
                             earrings: t('admin.catalog.earrings'),
                             anklets: t('admin.catalog.anklets'),
                             necklaces: t('admin.catalog.necklaces'),
-                            jewelry_sets: t('admin.catalog.jewelry_sets')
-                          }[(p.category || '').toLowerCase()] || p.category || '—')}
+                            jewelry_sets: t('admin.catalog.jewelry_sets'),
+                          packs: t('admin.catalog.packs')
+                        }[(p.category || '').toLowerCase()] || p.category || '-')}
                         </td>
                         <td className="p-4 text-stone-600 font-medium">{p.material || '—'}</td>
                         <td className="p-4 font-mono font-medium">
