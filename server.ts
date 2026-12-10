@@ -562,7 +562,6 @@ function validateOneProduct(raw: any, index?: number): { status: 'ok'; product: 
   }
 
   if (raw.id === CYGNE_PRODUCT_ID) {
-    if (price !== 79) return { status: 'error', error: `${prefix}CCJ-NEC-CYGNE price must be 79 MAD` };
     if (stock !== 0) return { status: 'error', error: `${prefix}CCJ-NEC-CYGNE stock must be 0 (availability confirmation)` };
     if ((variants || []).length !== 8) return { status: 'error', error: `${prefix}CCJ-NEC-CYGNE must have exactly 8 variants` };
     if (inventoryPolicy !== 'availability_to_confirm') return { status: 'error', error: `${prefix}CCJ-NEC-CYGNE must use availability confirmation` };
@@ -903,10 +902,6 @@ app.post('/api/orders', rateLimit(20, 15 * 60 * 1000, 'orders-create'), async (r
       if (!product || typeof product.price !== 'number' || product.price <= 0) {
         return res.status(404).json({ error: `Product not found: ${item.product_id}` });
       }
-      if (product.id === 'CCJ-NEC-CYGNE' && product.price !== 79) {
-        return res.status(500).json({ error: 'Product pricing configuration is invalid' });
-      }
-
       let variant: ProductVariant | undefined;
       if (product.variants?.length) {
         if (!item.variant_id) {
