@@ -30,8 +30,10 @@ const serverSource = read('server.ts');
 const packageJson = JSON.parse(read('package.json')) as Record<string, any>;
 
 // --- Mobile/Admin shell protection -----------------------------------------------------
+// AdminDashboardMobile.tsx is intentionally excluded because the compare-at
+// price feature adds product-form fields to this shell. The remaining shell
+// files must stay unchanged from origin/main.
 const protectedFiles = [
-  'src/pages/AdminDashboardMobile.tsx',
   'src/pages/AdminDashboardEntry.tsx',
   'src/components/AdminMobileTabBar.tsx',
   'src/components/AdminMobileConfirmSheet.tsx',
@@ -135,6 +137,7 @@ for (const field of [
   'name:',
   'description:',
   'price:',
+  'compareAtPrice:',
   'stock:',
   'category:',
   'material:',

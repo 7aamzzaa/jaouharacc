@@ -52,6 +52,7 @@ import {
 } from './serverDB';
 import { Product, ProductVariant, Review, PublicReview, Order, PublicOrder, PublicOrderItem, PublicBlogArticle } from './src/types';
 import { getProductLocalizedFields } from './src/i18n/productTranslations';
+import { normalizeStoredCompareAtPrice, parseCompareAtPriceInput } from './src/data/productPricing';
 import { SITE_URL } from './src/config/site';
 import { collectOriginalImageUrls } from './src/telegram/orderMessage';
 import { redactedTelegramError } from './src/telegram/client';
@@ -457,7 +458,7 @@ app.get('/api/products/:id', async (req, res) => {
     if (!product) {
       return res.status(404).json({ error: 'Bracelet not found' });
     }
-    res.json(product);
+    res.json(sanitizeProductForResponse(product));
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to retrieve product', details: err.message });
   }
@@ -486,11 +487,13 @@ const CYGNE_VARIANTS = [
 function sanitizeProductForResponse(product: Product): Record<string, unknown> {
   const rawRating = Number((product as any).rating);
   const rawReviews = Number((product as any).reviews);
+  const rawCompareAtPrice = (product as any).compareAtPrice;
 
   return {
     ...product,
     rating: Number.isFinite(rawRating) && rawRating >= 0 && rawRating <= 5 ? rawRating : null,
-    reviews: Number.isInteger(rawReviews) && rawReviews >= 0 ? rawReviews : null
+    reviews: Number.isInteger(rawReviews) && rawReviews >= 0 ? rawReviews : null,
+    compareAtPrice: normalizeStoredCompareAtPrice(rawCompareAtPrice)
   };
 }
 
@@ -505,6 +508,15 @@ function validateOneProduct(raw: any, index?: number): { status: 'ok'; product: 
 
   const price = Number(raw.price);
   if (!Number.isFinite(price) || price <= 0) return { status: 'error', error: `${prefix}Product price must be a positive number` };
+
+  const compareAtPriceResult = parseCompareAtPriceInput(raw.compareAtPrice, price);
+  if (compareAtPriceResult.status === 'invalid') {
+    const message = compareAtPriceResult.reason === 'not-greater-than-price'
+      ? 'Compare-at price must be greater than the selling price'
+      : 'Compare-at price must be a positive number';
+    return { status: 'error', error: `${prefix}${message}` };
+  }
+  const compareAtPrice = compareAtPriceResult.status === 'valid' ? compareAtPriceResult.value : null;
 
   const stock = Number(raw.stock);
   if (!Number.isFinite(stock) || stock < 0 || !Number.isInteger(stock)) return { status: 'error', error: `${prefix}Stock must be a non-negative integer` };
@@ -610,6 +622,7 @@ function validateOneProduct(raw: any, index?: number): { status: 'ok'; product: 
     name,
     description,
     price,
+    compareAtPrice,
     images,
     stock,
     category,
@@ -652,11 +665,16 @@ app.post('/api/products', requireAdmin, async (req, res) => {
         productData.reviews = typeof existing.reviews === 'number' ? existing.reviews : 0;
         if (!productData.variants && existing.variants) productData.variants = existing.variants;
         if (!productData.inventory_policy && existing.inventory_policy) productData.inventory_policy = existing.inventory_policy;
+        // Old clients omit the optional field entirely. Only an explicit null
+        // or empty string clears the stored reference price.
+        if (raw.compareAtPrice === undefined) {
+          productData.compareAtPrice = normalizeStoredCompareAtPrice(existing.compareAtPrice);
+        }
       }
     }
 
     const saved = await upsertProduct(productData);
-    res.json(saved);
+    res.json(sanitizeProductForResponse(saved));
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to save product', details: err.message });
   }
@@ -728,7 +746,7 @@ app.post('/api/products/bulk', requireAdmin, async (req, res) => {
       saved.push(result);
     }
 
-    res.status(201).json({ success: true, count: saved.length, products: saved });
+    res.status(201).json({ success: true, count: saved.length, products: saved.map(sanitizeProductForResponse) });
   } catch (err: any) {
     res.status(500).json({ error: 'Bulk product import failed', details: err.message });
   }

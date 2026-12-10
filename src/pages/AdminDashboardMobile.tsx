@@ -22,6 +22,7 @@ import AdminMobileTabBar, { AdminTab } from '../components/AdminMobileTabBar';
 import { showToast } from '../components/ToastContainer';
 import { useCurrency } from '../CurrencyContext';
 import { isAvailabilityToConfirm } from '../data/productOptions';
+import { getDisplayCompareAtPrice } from '../data/productPricing';
 import { useTranslation } from '../i18n';
 import { getVariantLabelFromFields } from '../i18n/variantLabels';
 import {
@@ -76,6 +77,7 @@ interface ProductFormState {
   name: string;
   description: string;
   price: string;
+  compareAtPrice: string;
   stock: string;
   category: string;
   material: string;
@@ -96,6 +98,7 @@ const EMPTY_FORM: ProductFormState = {
   name: '',
   description: '',
   price: '100',
+  compareAtPrice: '',
   stock: '10',
   category: 'bracelets',
   material: '',
@@ -554,6 +557,7 @@ export default function AdminDashboardMobile({ products, isLoadingProducts, onRe
       name: product.name,
       description: product.description,
       price: String(product.price),
+      compareAtPrice: product.compareAtPrice == null ? '' : String(product.compareAtPrice),
       stock: String(product.stock),
       category: product.category,
       material: product.material,
@@ -634,11 +638,23 @@ export default function AdminDashboardMobile({ products, isLoadingProducts, onRe
     setSavingProduct(true);
     setFormError('');
     try {
+      const compareAtPriceInput = form.compareAtPrice.trim();
+      let compareAtPrice: number | null = null;
+      if (compareAtPriceInput) {
+        const parsed = Number(compareAtPriceInput);
+        if (!Number.isFinite(parsed) || parsed <= 0 || parsed <= Number(form.price)) {
+          setFormError(t('admin.form.compareAtPriceInvalid'));
+          return;
+        }
+        compareAtPrice = parsed;
+      }
+
       const payload: Product = {
         id: editingProduct?.id || `prod-${Date.now()}`,
         name: form.name.trim(),
         description: form.description.trim(),
         price: Number(form.price),
+        compareAtPrice,
         stock: Number(form.stock),
         category: form.category,
         material: form.material.trim(),
@@ -895,6 +911,7 @@ export default function AdminDashboardMobile({ products, isLoadingProducts, onRe
               <div className="space-y-3">
                 {filteredProducts.map((product) => {
                   const availability = isAvailabilityToConfirm(product);
+                  const compareAtPrice = getDisplayCompareAtPrice(product);
                   return (
                     <article key={product.id} className="admin-mobile-card">
                       <div className="flex gap-3">
@@ -907,7 +924,17 @@ export default function AdminDashboardMobile({ products, isLoadingProducts, onRe
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
                             <h3 className="truncate font-serif text-sm font-semibold text-[#1F1A17]">{product.name}</h3>
-                            <span className="shrink-0 font-serif text-sm font-bold text-[#A88645]">{formatPrice(product.price)}</span>
+                            <div className="flex max-w-[55%] shrink-0 flex-wrap items-baseline justify-end gap-x-1.5 gap-y-0.5">
+                              <span className="font-serif text-sm font-bold text-[#A88645]">{formatPrice(product.price)}</span>
+                              {compareAtPrice !== null && (
+                                <del
+                                  className="text-[10px] text-stone-500 line-through decoration-stone-400"
+                                  aria-label={`${t('common.compareAtPrice')} ${formatPrice(compareAtPrice)}`}
+                                >
+                                  {formatPrice(compareAtPrice)}
+                                </del>
+                              )}
+                            </div>
                           </div>
                           <p className="mt-1 truncate text-[11px] text-stone-400">{product.id} · {product.category}</p>
                           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -1340,6 +1367,21 @@ export default function AdminDashboardMobile({ products, isLoadingProducts, onRe
                   <input type="number" min="0" className="admin-mobile-input" value={form.stock} onChange={(e) => updateForm({ stock: e.target.value })} />
                 </AdminMobileField>
               </div>
+              <AdminMobileField label={t('admin.form.compareAtPrice')}>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  inputMode="decimal"
+                  className="admin-mobile-input"
+                  value={form.compareAtPrice}
+                  onChange={(e) => updateForm({ compareAtPrice: e.target.value })}
+                  aria-describedby="admin-mobile-compare-at-price-help"
+                />
+                <p id="admin-mobile-compare-at-price-help" className="text-[10px] leading-relaxed text-stone-400">
+                  {t('admin.form.compareAtPriceHelp')}
+                </p>
+              </AdminMobileField>
               <AdminMobileField label={t('admin.form.category')}>
                 <select className="admin-mobile-input" value={form.category} onChange={(e) => updateForm({ category: e.target.value })}>
                   {CATEGORIES.map((category) => (

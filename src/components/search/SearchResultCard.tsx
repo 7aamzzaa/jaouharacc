@@ -1,6 +1,7 @@
 import { Product } from '../../types';
 import { useCurrency } from '../../CurrencyContext';
 import { useTranslation } from '../../i18n';
+import { getDisplayCompareAtPrice } from '../../data/productPricing';
 import { getLocalizedCategoryLabel, getProductLocalizedFields } from '../../i18n/productTranslations';
 
 interface SearchResultCardProps {
@@ -13,6 +14,7 @@ export default function SearchResultCard({ product, onClick }: SearchResultCardP
   const { t, lang } = useTranslation();
   const localized = getProductLocalizedFields(product, lang);
   const categoryLabel = getLocalizedCategoryLabel(t, product.category);
+  const compareAtPrice = getDisplayCompareAtPrice(product);
 
   return (
     <button
@@ -31,9 +33,20 @@ export default function SearchResultCard({ product, onClick }: SearchResultCardP
         <p className="font-serif text-sm text-stone-800 truncate font-semibold">{localized.name}</p>
         <p className="text-[10px] tracking-widest uppercase text-champagne-500 font-medium truncate">{categoryLabel}</p>
       </div>
-      <span className="font-serif text-sm text-stone-950 font-bold flex-shrink-0">
-        {formatPrice(product.price)}
-      </span>
+      <div className="flex max-w-[45%] flex-shrink-0 flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5">
+        <span className="font-serif text-sm text-stone-950 font-bold">
+          {formatPrice(product.price)}
+        </span>
+        {compareAtPrice !== null && (
+          <del
+            className="text-[10px] text-stone-500 line-through decoration-stone-400"
+            aria-label={`${t('common.compareAtPrice')} ${formatPrice(compareAtPrice)}`}
+          >
+            <span className="sr-only">{t('common.compareAtPrice')} </span>
+            {formatPrice(compareAtPrice)}
+          </del>
+        )}
+      </div>
     </button>
   );
 }

@@ -44,6 +44,7 @@ interface ProductDbRow {
   name: string;
   description: string;
   price: number;
+  compareAtPrice?: number | null;
   images: string[];
   stock: number;
   category: string;
@@ -121,6 +122,7 @@ function productToDb(p: Product): ProductDbRow {
     name: p.name,
     description: p.description,
     price: p.price,
+    ...(p.compareAtPrice !== undefined ? { compareAtPrice: p.compareAtPrice } : {}),
     images: Array.isArray(p.images) ? p.images : [],
     stock: p.stock,
     category: p.category,

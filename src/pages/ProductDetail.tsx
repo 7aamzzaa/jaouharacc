@@ -12,6 +12,7 @@ import { ar } from '../i18n/ar';
 import { getLocalizedCategoryLabel, getProductLocalizedFields } from '../i18n/productTranslations';
 import { ACCENT_LABEL_KEYS, FINISH_LABEL_KEYS, getVariantLabel } from '../i18n/variantLabels';
 import { getDefaultVariant, getMaxQuantity, getVariantById, isAvailabilityToConfirm, resolveVariantOrDefault } from '../data/productOptions';
+import { getDisplayCompareAtPrice } from '../data/productPricing';
 import { useCurrency } from '../CurrencyContext';
 import { createCodOrderIdempotencyKey, hasRequiredCodFields, submitCodOrder } from '../utils/orderSubmission';
 import { trackViewItem } from '../analytics/ga4';
@@ -190,6 +191,7 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
   const selectedOrderLabel = selectedVariant ? (selectedVariantLabel || selectedVariant.id) : selectedSize;
   const orderSubtotalDh = product ? product.price * quantity : 0;
   const orderTotalDh = orderSubtotalDh; // Shipping is free by the existing business rule.
+  const displayCompareAtPrice = product ? getDisplayCompareAtPrice(product) : null;
 
   const tForm = useCallback(
     (key: string, params?: Record<string, string | number>) => translateInline(formLang, key, params),
@@ -865,44 +867,58 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
             {completeTheLook.length > 0 && (
               <div className="rounded-lg border border-stone-200 bg-white p-6 space-y-5">
                 <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-                  {completeTheLook.map((rec) => (
-                    <button
-                      key={rec.id}
-                      type="button"
-                      onClick={() => handleViewRelated(rec.id)}
-                      className="cursor-pointer text-left group bg-white border border-stone-100 rounded-sm overflow-hidden transition-colors hover:border-champagne-300 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-champagne-500 flex flex-col"
-                      aria-label={t('productDetail.viewLookItem', { name: getDisplayName(rec) })}
-                    >
-                      <div className="aspect-square bg-[#FFF9F8] overflow-hidden">
-                        <img
-                          src={rec.images[0]}
-                          alt={getDisplayName(rec)}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
-                        {rec.stock === 0 && !isAvailabilityToConfirm(rec) && (
-                          <span className="text-[9px] bg-stone-900 text-white tracking-widest uppercase font-semibold px-2 py-0.5">
-                            {t('productDetail.soldOut')}
-                          </span>
-                        )}
-                      </div>
-                      <div className="p-3 space-y-1.5 flex flex-col flex-1">
-                        <span className="text-[9px] tracking-widest uppercase font-medium text-champagne-500">
-                          {getLocalizedCategoryLabel(t, rec.category)}
-                        </span>
-                        <p className="font-serif text-sm text-stone-800 font-semibold line-clamp-1 group-hover:text-champagne-500 transition-colors">
-                          {getDisplayName(rec)}
-                        </p>
-                        <div className="mt-auto pt-1">
-                          <ProductRating rating={rec.rating} reviewsCount={rec.reviews} compact />
+                  {completeTheLook.map((rec) => {
+                    const compareAtPrice = getDisplayCompareAtPrice(rec);
+                    return (
+                      <button
+                        key={rec.id}
+                        type="button"
+                        onClick={() => handleViewRelated(rec.id)}
+                        className="cursor-pointer text-left group bg-white border border-stone-100 rounded-sm overflow-hidden transition-colors hover:border-champagne-300 focus:outline-hidden focus-visible:outline-2 focus-visible:outline-champagne-500 flex flex-col"
+                        aria-label={t('productDetail.viewLookItem', { name: getDisplayName(rec) })}
+                      >
+                        <div className="aspect-square bg-[#FFF9F8] overflow-hidden">
+                          <img
+                            src={rec.images[0]}
+                            alt={getDisplayName(rec)}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                          {rec.stock === 0 && !isAvailabilityToConfirm(rec) && (
+                            <span className="text-[9px] bg-stone-900 text-white tracking-widest uppercase font-semibold px-2 py-0.5">
+                              {t('productDetail.soldOut')}
+                            </span>
+                          )}
                         </div>
-                        <p className="font-serif text-stone-950 font-extrabold text-sm">
-                          {formatPrice(rec.price)}
-                        </p>
-                      </div>
-                    </button>
-                  ))}
+                        <div className="p-3 space-y-1.5 flex flex-col flex-1">
+                          <span className="text-[9px] tracking-widest uppercase font-medium text-champagne-500">
+                            {getLocalizedCategoryLabel(t, rec.category)}
+                          </span>
+                          <p className="font-serif text-sm text-stone-800 font-semibold line-clamp-1 group-hover:text-champagne-500 transition-colors">
+                            {getDisplayName(rec)}
+                          </p>
+                          <div className="mt-auto pt-1">
+                            <ProductRating rating={rec.rating} reviewsCount={rec.reviews} compact />
+                          </div>
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <p className="font-serif text-stone-950 font-extrabold text-sm">
+                              {formatPrice(rec.price)}
+                            </p>
+                            {compareAtPrice !== null && (
+                              <del
+                                className="text-[10px] text-stone-500 line-through decoration-stone-400"
+                                aria-label={`${t('common.compareAtPrice')} ${formatPrice(compareAtPrice)}`}
+                              >
+                                <span className="sr-only">{t('common.compareAtPrice')} </span>
+                                {formatPrice(compareAtPrice)}
+                              </del>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
                 <div className="flex justify-center">
                   <button
@@ -980,12 +996,23 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
             <h1 className="font-serif text-3xl text-stone-950 font-medium leading-tight">
               {translatedName}
             </h1>
-            <p
-              data-testid="product-price-dh"
-              className="font-serif text-4xl sm:text-5xl text-champagne-700 font-extrabold leading-none tracking-tight"
-            >
-              {formatDhPrice(product.price)}
-            </p>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p
+                data-testid="product-price-dh"
+                className="font-serif text-4xl sm:text-5xl text-champagne-700 font-extrabold leading-none tracking-tight"
+              >
+                {formatDhPrice(product.price)}
+              </p>
+              {displayCompareAtPrice !== null && (
+                <del
+                  className="font-sans text-base text-stone-500 line-through decoration-stone-400"
+                  aria-label={`${t('common.compareAtPrice')} ${formatDhPrice(displayCompareAtPrice)}`}
+                >
+                  <span className="sr-only">{t('common.compareAtPrice')} </span>
+                  {formatDhPrice(displayCompareAtPrice)}
+                </del>
+              )}
+            </div>
             <div className="flex items-center justify-between pt-1">
               <ProductRating rating={product.rating} reviewsCount={product.reviews} size={14} />
               <button
@@ -1008,12 +1035,23 @@ export default function ProductDetail({ productParam, allProducts, onAddToCart, 
               {translatedName}
             </h1>
 
-            <p
-              data-testid="product-price-dh"
-              className="font-serif text-4xl sm:text-5xl text-champagne-700 font-extrabold leading-none tracking-tight"
-            >
-              {formatDhPrice(product.price)}
-            </p>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p
+                data-testid="product-price-dh"
+                className="font-serif text-4xl sm:text-5xl text-champagne-700 font-extrabold leading-none tracking-tight"
+              >
+                {formatDhPrice(product.price)}
+              </p>
+              {displayCompareAtPrice !== null && (
+                <del
+                  className="font-sans text-lg text-stone-500 line-through decoration-stone-400"
+                  aria-label={`${t('common.compareAtPrice')} ${formatDhPrice(displayCompareAtPrice)}`}
+                >
+                  <span className="sr-only">{t('common.compareAtPrice')} </span>
+                  {formatDhPrice(displayCompareAtPrice)}
+                </del>
+              )}
+            </div>
 
             <div className="flex items-center justify-between pt-1">
               <ProductRating rating={product.rating} reviewsCount={product.reviews} size={14} />

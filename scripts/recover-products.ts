@@ -274,7 +274,7 @@ function verifyRestoredRows(source: Product[], storedRows: any[]): void {
       throw new Error(`Verification failed: restored row ${expected.id} is missing.`);
     }
     const comparedFields: (keyof Product)[] = [
-      'id', 'name', 'description', 'price', 'images', 'stock', 'category',
+      'id', 'name', 'description', 'price', 'compareAtPrice', 'images', 'stock', 'category',
       'material', 'color', 'seoTitle', 'metaDescription', 'slug',
       'imageAltText', 'tags', 'primaryKeyword', 'secondaryKeywords'
     ];

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { Product, Order, ContactMessage, Subscriber, Review } from '../types';
 import { isAvailabilityToConfirm } from '../data/productOptions';
+import { getDisplayCompareAtPrice, normalizeStoredCompareAtPrice } from '../data/productPricing';
 import { getVariantLabelFromFields } from '../i18n/variantLabels';
 import { showToast } from '../components/ToastContainer';
 
@@ -186,6 +187,7 @@ export default function AdminDashboard({
   const [formName, setFormName] = useState<string>('');
   const [formDescription, setFormDescription] = useState<string>('');
   const [formPrice, setFormPrice] = useState<number>(100);
+  const [formCompareAtPrice, setFormCompareAtPrice] = useState<string>('');
   const [formCategory, setFormCategory] = useState<string>('bracelets');
   const [formMaterial, setFormMaterial] = useState<string>('14k Yellow Gold');
   const [formColor, setFormColor] = useState<string>('Gold');
@@ -345,6 +347,7 @@ export default function AdminDashboard({
     setFormName(product.name);
     setFormDescription(product.description);
     setFormPrice(product.price);
+    setFormCompareAtPrice(product.compareAtPrice == null ? '' : String(product.compareAtPrice));
     setFormCategory(product.category);
     setFormMaterial(product.material);
     setFormColor(product.color);
@@ -370,6 +373,7 @@ export default function AdminDashboard({
     setFormName('');
     setFormDescription('');
     setFormPrice(150);
+    setFormCompareAtPrice('');
     setFormCategory('bracelets');
     setFormMaterial('14k Yellow Gold');
     setFormColor('Gold');
@@ -399,11 +403,24 @@ export default function AdminDashboard({
       .map(url => url.trim())
       .filter(url => url.length > 0);
 
+    const compareAtPriceInput = formCompareAtPrice.trim();
+    let compareAtPrice: number | null = null;
+    if (compareAtPriceInput) {
+      const parsed = Number(compareAtPriceInput);
+      if (!Number.isFinite(parsed) || parsed <= 0 || parsed <= Number(formPrice)) {
+        setActionError(t('admin.form.compareAtPriceInvalid'));
+        setSubmitLoading(false);
+        return;
+      }
+      compareAtPrice = parsed;
+    }
+
     const targetProduct: Product = {
       id: editingProduct ? editingProduct.id : 'prod-' + Date.now(),
       name: formName,
       description: formDescription,
       price: Number(formPrice),
+      compareAtPrice,
       stock: Number(formStock),
       category: formCategory,
       material: formMaterial,
@@ -1062,6 +1079,24 @@ export default function AdminDashboard({
             </div>
 
             <div className="space-y-1">
+              <label htmlFor="product-compare-at-price" className="text-[10px] uppercase tracking-wider text-stone-500 font-semibold block">{t('admin.form.compareAtPrice')}</label>
+              <input
+                id="product-compare-at-price"
+                type="number"
+                min={0.01}
+                step="0.01"
+                inputMode="decimal"
+                className="w-full bg-stone-50 text-xs px-3 py-3 rounded-sm border border-stone-200 focus:outline-hidden focus:border-champagne-400 font-mono"
+                value={formCompareAtPrice}
+                onChange={(e) => setFormCompareAtPrice(e.target.value)}
+                aria-describedby="product-compare-at-price-help"
+              />
+              <p id="product-compare-at-price-help" className="text-[10px] leading-relaxed text-stone-400">
+                {t('admin.form.compareAtPriceHelp')}
+              </p>
+            </div>
+
+            <div className="space-y-1">
               <label htmlFor="product-description" className="text-[10px] uppercase tracking-wider text-stone-500 font-semibold block">{t('admin.form.description')}</label>
               <textarea
                 id="product-description"
@@ -1453,12 +1488,15 @@ export default function AdminDashboard({
                     <th className="p-4 font-semibold">{t('admin.productsTable.material')}</th>
                     <th className="p-4 font-semibold">{t('admin.productsTable.stock')}</th>
                     <th className="p-4 font-semibold">{t('admin.productsTable.price')}</th>
+                    <th className="p-4 font-semibold">{t('admin.productsTable.compareAtPrice')}</th>
                     <th className="p-4 text-end font-semibold">{t('admin.productsTable.actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-105">
                   {products.map((p) => {
                     const isLowStock = p.stock <= 4;
+                    const compareAtPrice = normalizeStoredCompareAtPrice(p.compareAtPrice);
+                    const displayCompareAtPrice = getDisplayCompareAtPrice(p);
                     return (
                       <tr key={p.id} className="hover:bg-luxe-pink-50/20">
                         <td className="p-4 flex items-center gap-3">
@@ -1490,6 +1528,22 @@ export default function AdminDashboard({
                         </td>
                         <td className="p-4 font-serif font-bold text-stone-900 text-sm">
                           {formatPrice(p.price ?? 0)}
+                        </td>
+                        <td className="p-4 font-serif text-sm text-stone-600">
+                          {compareAtPrice === null ? (
+                            <span className="text-stone-300">—</span>
+                          ) : displayCompareAtPrice !== null ? (
+                            <del
+                              className="line-through decoration-stone-400"
+                              aria-label={`${t('common.compareAtPrice')} ${formatPrice(displayCompareAtPrice)}`}
+                            >
+                              {formatPrice(displayCompareAtPrice)}
+                            </del>
+                          ) : (
+                            <span className="text-rose-500" title={t('admin.form.compareAtPriceInvalid')}>
+                              {formatPrice(compareAtPrice)}
+                            </span>
+                          )}
                         </td>
                         <td className="p-4 text-end">
                           <div className="flex items-center justify-end gap-2">

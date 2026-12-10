@@ -5,7 +5,7 @@ import LazyImage from './LazyImage';
 import ProductRating from './ProductRating';
 import { useTranslation } from '../i18n';
 import { useCurrency } from '../CurrencyContext';
-import { getOriginalPrice } from '../data/originalPrices';
+import { getDisplayCompareAtPrice } from '../data/productPricing';
 import { getLocalizedCategoryLabel, getProductLocalizedFields } from '../i18n/productTranslations';
 import { isAvailabilityToConfirm } from '../data/productOptions';
 import ShareModal from './ShareModal';
@@ -29,7 +29,7 @@ const ProductCard = memo(function ProductCard({ product, onViewDetails, onAddToC
   const [showShareModal, setShowShareModal] = useState(false);
   const availabilityToConfirm = isAvailabilityToConfirm(product);
   const isOutOfStock = !availabilityToConfirm && product.stock === 0;
-  const originalPrice = getOriginalPrice(product.id, product.price);
+  const compareAtPrice = getDisplayCompareAtPrice(product);
 
   const handleViewClick = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
@@ -135,15 +135,21 @@ const ProductCard = memo(function ProductCard({ product, onViewDetails, onAddToC
           </div>
         </div>
 
-        <div className="mt-1 flex min-h-[38px] w-full flex-col items-start gap-0.5 sm:mt-4 sm:min-h-0 sm:flex-row sm:items-center sm:justify-between sm:border-t sm:border-champagne-105 sm:pt-4">
-          {originalPrice !== null && (
-            <span className="text-[11px] leading-[14px] text-stone-400 line-through decoration-stone-300 sm:hidden">
-              {formatPrice(originalPrice)}
+        <div className="mt-1 flex min-h-[38px] w-full items-end justify-between gap-2 sm:mt-4 sm:min-h-0 sm:border-t sm:border-champagne-105 sm:pt-4">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="font-serif text-[15px] font-bold leading-[20px] text-burgundy sm:text-base sm:font-extrabold sm:text-stone-950">
+              {formatPrice(product.price)}
             </span>
-          )}
-          <span className="font-serif text-[15px] font-bold leading-[20px] text-burgundy sm:text-base sm:font-extrabold sm:text-stone-950">
-            {formatPrice(product.price)}
-          </span>
+            {compareAtPrice !== null && (
+              <del
+                className="text-[11px] leading-[14px] text-stone-500 line-through decoration-stone-400 sm:text-xs"
+                aria-label={`${t('common.compareAtPrice')} ${formatPrice(compareAtPrice)}`}
+              >
+                <span className="sr-only">{t('common.compareAtPrice')} </span>
+                {formatPrice(compareAtPrice)}
+              </del>
+            )}
+          </div>
           <button
             onClick={(e) => {
               e.stopPropagation();

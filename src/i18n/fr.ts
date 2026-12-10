@@ -31,6 +31,7 @@ export const fr: Record<string, any> = {
     currency: 'MAD',
     share: 'Partager',
     close: 'Fermer',
+    compareAtPrice: 'Ancien prix',
   },
 
   home: {
@@ -1022,6 +1023,9 @@ noReviews: 'Aucun avis pour le moment. Soyez le premier à partager votre expér
       name: 'Nom du Bijou *',
       namePlaceholder: 'ex. Cha\u00eene Or Florentine',
       price: 'Prix de Vente (MAD) *',
+      compareAtPrice: 'Prix barré (MAD)',
+      compareAtPriceHelp: 'Ancien prix vérifié, facultatif. Laissez vide si aucun prix de référence vérifié. Doit être supérieur au prix de vente.',
+      compareAtPriceInvalid: 'Le prix barré doit être un montant positif supérieur au prix de vente.',
       stock: 'Stock Initial *',
       description: 'Description Artisanale',
       descriptionPlaceholder: 'Racontez l\u2019histoire patrimoniale, la qualit\u00e9 des pierres et les structures de fermoir de cette pi\u00e8ce...',
@@ -1141,6 +1145,7 @@ noReviews: 'Aucun avis pour le moment. Soyez le premier à partager votre expér
       material: 'Mat\u00e9riau',
       stock: 'Stock',
       price: 'Prix de Vente',
+      compareAtPrice: 'Prix barré',
       actions: 'Actions',
       units: '{count} unit\u00e9s',
       lowStock: '\u26A0\uFE0F',
